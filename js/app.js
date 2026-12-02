@@ -596,7 +596,7 @@ screens.music = (kind = 'music') => {
       : isDft() ? (S.players || []).map((n) => ({ a: 'dwho', v: n, l: `🙋 ${n}` })) : null;
     if (who) return setCtl({
       q: `Q ${i + 1}${filter ? ` · ${filter}` : ''}${isSolo() ? ' · 개인전' : ' · 드래프트'}`, answer: Q.answer(s), detail: Q.detail(s), revealed,
-      can: [...Q.clips.map((c) => ({ a: 'clip', v: String(c), l: c + '초' })), { a: 'stop', l: '■ 정지' }, // 사전 게임 중에도 10초까지
+      can: [...Q.clips.map((c) => ({ a: 'clip', v: String(c), l: c + '초' })), { a: 'full', l: '▶ 계속 듣기' }, { a: 'stop', l: '■ 정지' }, // 사전 게임 중에도 10초 · 계속 듣기까지
         ...(hint < Q.hints.length ? [{ a: 'hint', l: '💡 ' + Q.hints[hint].label }] : []), { a: 'reveal', l: '👀 정답 공개' },
         { a: 'next', l: '다음 ▶', k: 'big' }, ...who],
     });
