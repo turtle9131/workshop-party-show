@@ -183,6 +183,16 @@
 
     // 🔔 버저: 손가락이 닿는 순간(pointerdown) 바로 전송
     function buzzHtml() {
+      const w = v.wrong && !v.done ? v.wrong : null;
+      if (!w) return buzzInner();
+      const who = w.name === v.me.name ? '내가' : esc(w.name) + ' 님';
+      const nx = w.next === 'both' ? '🔔 다시 두 팀 모두 기회!'
+        : w.next === 'team' && w.team >= 0 ? (v.me.team === 1 - w.team ? '🔔 우리 팀 기회! 지금 누르세요' : `🔔 ${esc(v.teamNames[1 - w.team])} 기회`)
+        : w.nextName ? `🔔 다음: ${esc(w.nextName)} 님 차례` : '🔔 다른 사람 기회!';
+      const big = w.next === 'both' ? '❌ 두 팀 모두 오답!' : `❌ ${who} 오답!`;
+      return `<p class="notice" style="margin:0;text-align:center;border-color:var(--bad);color:var(--bad);font-weight:800">${big}<br><span style="color:inherit">${nx}</span></p>` + buzzInner();
+    }
+    function buzzInner() {
       const t = v.me.team, f = v.first, mine = f && f.id === v.me.id;
       const st = (big, sub, color) => `<div class="stage"><div class="result-big" style="text-align:center;color:${color || 'inherit'}">${big}</div>${sub ? `<p class="sub" style="text-align:center;color:var(--muted)">${sub}</p>` : ''}</div>`;
       if (v.done) return st(f ? `✅ ${mine ? '내가' : esc(f.name) + ' 님이'} 맞혔어요!` : '✅ 정답!', '다음 문제를 기다려 주세요', f ? tc(f.team) : '');

@@ -171,6 +171,7 @@ function partyPlayerView(m) {
     v.teamOut = m.team >= 0 && a.exclude.includes(m.team);
     v.rank = a.queue.findIndex((x) => x.id === m.id) + 1; // 몇 번째로 눌렀는지 (0 = 안 누름)
     v.done = !!a.done;
+    v.wrong = a.wrong || null; // 방금 오답 (누가 · 다음 기회)
   }
   if (a.kind === 'bomb') {
     v.cat = a.cat; v.live = a.live; v.holding = a.live && a.holder === m.id; v.holderName = nm(a.holder);
@@ -514,16 +515,22 @@ async function partyApi(route, req, res, q) {
     if (op !== 'idle') P.started = true; // 게임이 한 번이라도 열리면 폰의 '이름 다시 고르기'를 닫음
     if (op === 'idle') P.act = { kind: 'idle' };
     else if (op === 'buzz' || (op === 'buzzReset' && a.kind !== 'buzz')) P.act = { kind: 'buzz', first: null, queue: [], exclude: [], out: [] };
-    else if (op === 'buzzReset') Object.assign(a, { done: false, first: null, queue: [], out: [], exclude: Array.isArray(b.exclude) ? b.exclude.filter((t) => t === 0 || t === 1) : [] });
+    else if (op === 'buzzReset') Object.assign(a, { done: false, wrong: null, first: null, queue: [], out: [], exclude: Array.isArray(b.exclude) ? b.exclude.filter((t) => t === 0 || t === 1) : [] });
     else if (op === 'buzzDone') { if (a.kind === 'buzz') a.done = true; } // 정답 처리됨 → 다음 문제까지 잠금
     else if (op === 'buzzWrong') {
       // 오답: 틀린 사람은 이번 문제 기회 끝. mode 'team' 이면 그 팀 전체가 끝 → 상대 팀에게 기회
       if (a.kind !== 'buzz' || !a.first || a.done) return json(res, 409, { error: 'kind' });
       const f = a.first;
+      let next = 'next'; // 화면에 띄울 다음 기회: next(다음 사람) · team(상대 팀) · both(두 팀 모두 다시)
       if (!a.out.includes(f.id)) a.out.push(f.id);
-      if (b.mode === 'team' && f.team >= 0 && !a.exclude.includes(f.team)) a.exclude.push(f.team);
-      a.queue = a.queue.filter((x) => !a.out.includes(x.id) && !(x.team >= 0 && a.exclude.includes(x.team)));
-      a.first = a.queue[0] || null; // 다음으로 누른 사람이 있으면 바로 그 사람 차례, 없으면 버저가 다시 열림
+      if (b.mode === 'team' && f.team >= 0) { if (!a.exclude.includes(f.team)) a.exclude.push(f.team); next = 'team'; }
+      if (a.exclude.includes(0) && a.exclude.includes(1)) { // 두 팀 모두 오답 → 두 팀 모두 다시 기회
+        Object.assign(a, { exclude: [], out: [], queue: [], first: null }); next = 'both';
+      } else {
+        a.queue = a.queue.filter((x) => !a.out.includes(x.id) && !(x.team >= 0 && a.exclude.includes(x.team)));
+        a.first = a.queue[0] || null; // 다음으로 누른 사람이 있으면 바로 그 사람 차례, 없으면 버저가 다시 열림
+      }
+      a.wrong = { n: ((a.wrong && a.wrong.n) || 0) + 1, name: f.name, team: f.team, next, nextName: a.first ? a.first.name : '' };
     }
     else if (op === 'bomb') P.act = { kind: 'bomb', cat: String(b.cat || '').slice(0, 40), holder: null, live: false, boom: null, passes: 0 };
     else if (op === 'bombCat') { if (a.kind === 'bomb') a.cat = String(b.cat || '').slice(0, 40); }

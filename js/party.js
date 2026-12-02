@@ -196,10 +196,11 @@ const Party = {
     const off = Party.on((v) => {
       if (v.t !== 'host' || !v.act || v.act.kind !== 'buzz') return;
       const a = v.act, f = a.first;
-      const key = JSON.stringify([f && f.id, a.queue.map((x) => x.id), a.exclude, !!a.done]);
+      const key = JSON.stringify([f && f.id, a.queue.map((x) => x.id), a.exclude, !!a.done, a.wrong && a.wrong.n]);
       if (key === shown) return;
-      const prevFirst = shown ? JSON.parse(shown)[0] : null;
+      const prev = shown ? JSON.parse(shown) : [], prevFirst = prev[0] || null;
       shown = key;
+      if (a.wrong && a.wrong.n !== prev[4] && !a.done) Party.wrongFlash(a.wrong); // ❌ 오답! → 다음 기회 크게
       if (a.done) Party.cover(null);
       else if (f) {
         if (f.id !== prevFirst) { // 새로 답할 사람
@@ -216,6 +217,22 @@ const Party = {
   buzzReset(exclude) { if (Party.st) { Party.cover(null); Party.act('buzzReset', { exclude: exclude || [] }); } },
   // 정답 처리 후: 창을 닫고 이 문제의 버저를 잠금 (다음 문제에서 buzzReset으로 다시 열림)
   banner(f) { if (!f && Party.st) { Party.cover(null); Party.act('buzzDone'); } },
+  // 오답 문구: 다음 사람 / 상대 팀 / 두 팀 모두 다시
+  wrongText(w) {
+    if (w.next === 'both') return ['❌ 두 팀 모두 오답!', '🔔 다시 두 팀 모두 기회! 버저를 누르세요'];
+    if (w.next === 'team' && w.team >= 0) return [`❌ ${w.name} 오답!`, `🔔 ${S.teams[1 - w.team].name} 기회! 버저를 누르세요`];
+    return [`❌ ${w.name} 오답!`, w.nextName ? `🔔 다음: ${w.nextName} 님 차례` : '🔔 다른 사람 기회! 버저를 누르세요'];
+  },
+  wrongFlash(w) {
+    const [big, sub] = Party.wrongText(w);
+    document.getElementById('wrongflash')?.remove();
+    const el = document.createElement('div');
+    el.id = 'wrongflash';
+    el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:rgba(160,20,30,.93);color:#fff;text-align:center;pointer-events:none';
+    el.innerHTML = `<div style="font-size:min(14vw,16vh);font-weight:900;line-height:1.1">${esc(big)}</div><div style="font-size:min(6vw,7vh);font-weight:800">${esc(sub)}</div>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
+  },
   ctlSaved: null,
   cover(a, openAct) {
     let el = document.getElementById('buzzcover');
@@ -223,13 +240,11 @@ const Party = {
       if (el) el.remove();
       if (Party.ctlSaved) { CTL = Party.ctlSaved; Party.ctlSaved = null; pushCtl(); }
       // 오답 뒤 버저가 다시 열린 상태면 위쪽에 작게 알림
-      const out = openAct && (openAct.out.length || openAct.exclude.length);
+      const w = openAct && !openAct.done && openAct.wrong;
       let pill = document.getElementById('buzzopen');
-      if (out) {
+      if (w) {
         if (!pill) { pill = document.createElement('div'); pill.id = 'buzzopen'; pill.className = 'buzzopen'; document.body.appendChild(pill); }
-        pill.textContent = openAct.exclude.length >= 2 ? '🔒 두 팀 모두 오답 · 이 문제 버저 잠김'
-          : openAct.exclude.length && S.roster ? `🔔 ${S.teams[1 - openAct.exclude[0]].name} 기회! 버저를 누르세요`
-          : '🔔 다른 사람 기회! (틀린 사람은 이 문제 버저 잠김)';
+        pill.textContent = Party.wrongText(w).join(' → ');
       } else if (pill) pill.remove();
       return;
     }
@@ -241,13 +256,14 @@ const Party = {
     if (!el) { el = document.createElement('div'); el.id = 'buzzcover'; document.body.appendChild(el); }
     el.className = 'buzzcover ' + (f.team === 1 ? 'B' : f.team === 0 ? 'A' : 'S');
     const wrongMode = team ? 'team' : 'next';
-    const nextL = team ? (canTeam ? `❌ 오답 → ${S.teams[other].name} 기회` : '❌ 오답 (두 팀 모두 끝)')
+    const nextL = team ? (canTeam ? `❌ 오답 → ${S.teams[other].name} 기회` : '❌ 오답 → 다시 두 팀 모두 기회')
       : rest.length ? `❌ 오답 → 다음: ${rest[0].name}` : '❌ 오답 → 다른 사람';
     el.innerHTML = `<div class="bc-in">
         <div class="bc-bell">🔔</div>
         ${tn(f) ? `<div class="bc-team">${esc(tn(f))}</div>` : ''}
         <div class="bc-name">${esc(f.name)}</div>
         <div class="bc-say">정답을 말해 주세요!</div>
+        ${a.wrong ? `<div class="bc-queue">${esc(Party.wrongText(a.wrong)[0])} 이어서 도전!</div>` : ''}
         ${rest.length ? `<div class="bc-queue">대기 ${rest.map((x, k) => `<span>${k + 2}. ${esc(x.name)}</span>`).join('')}</div>` : ''}
         <div class="row bc-btns">
           <button class="btn big good" data-a="bzOk">⭕ 정답</button>
