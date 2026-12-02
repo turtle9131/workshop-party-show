@@ -156,7 +156,7 @@ function ranked() {
 const whoQ = [];
 function askWho(t, n) {
   if (!S.askWho || !teamMembers(t).length) return;
-  whoQ.push({ t, n });
+  whoQ.push({ t, n, same: !!(CTL && CTL.win && CTL.win.same) }); // same: 이 얼굴 누구게처럼 개인 점수 = 팀 점수
   if (whoQ.length === 1) showWho();
   else showWho(true);
 }
@@ -166,7 +166,7 @@ function showWho(onlyCount) {
   if (!q) { if (el) el.remove(); return; }
   if (onlyCount && el) { const c = el.querySelector('.wq'); if (c) { c.textContent = `다음 ${whoQ.length - 1}건`; c.style.display = ''; } return; }
   if (!el) { el = document.createElement('div'); el.id = 'whosheet'; document.body.appendChild(el); }
-  const step = S.indivStep || 1;
+  const step = q.same ? q.n : (S.indivStep || 1);
   // 폰 버저를 누른 사람이 있으면 맨 앞에 🔔로 표시
   const lb = typeof Party !== 'undefined' && Party.lastBuzz && Party.lastBuzz.team === q.t && Date.now() - Party.lastBuzz.at < 180000 ? Party.lastBuzz.name : null;
   const mem = teamMembers(q.t);
@@ -179,7 +179,7 @@ function showWho(onlyCount) {
       <button class="btn" data-all>👥 팀 전원 +${step}</button><button class="btn" data-skip>건너뛰기</button></div>`;
   el.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.step) { S.indivStep = Number(b.dataset.step); save(); return showWho(); }
+    if (b.dataset.step) { if (q.same) q.same = false; S.indivStep = Number(b.dataset.step); save(); return showWho(); }
     if (b.dataset.w !== undefined) { addIndiv(b.dataset.w, q.t, step); sfx.ok(); toast(`🏅 ${b.dataset.w} +${step}점`); }
     else if (b.hasAttribute('data-all')) { teamMembers(q.t).forEach((nm) => addIndiv(nm, q.t, step)); sfx.ok(); toast(`🏅 ${S.teams[q.t].name} 전원 +${step}점`); }
     whoQ.shift(); showWho();
@@ -205,11 +205,12 @@ function buzzCorrect(f) {
     return;
   }
   if (!(f.team >= 0)) { toast('팀이 없는 참가자예요. 팀 [정답] 버튼을 직접 눌러 주세요', 3500); return; }
+  const same = CTL && CTL.win && CTL.win.same ? CTL.win.pts : 0; // 이 얼굴 누구게: 개인 점수 = 팀 점수
   const b = main.querySelector(`[data-a="win"][data-v="${f.team}"]`);
   if (!b || b.disabled) { toast('이 화면에서는 정답 버튼을 직접 눌러 주세요', 3000); return; }
   remoteClick = true; // "누가 맞혔나요?" 대신 버저 누른 사람에게 바로 개인 포인트
   try { b.click(); } finally { remoteClick = false; }
-  const ip = S.indivStep || 1;
+  const ip = same || S.indivStep || 1;
   const nm = teamMembers(f.team).find((x) => x.replace(/\s+/g, '') === f.name.replace(/\s+/g, '')) || f.name;
   addIndiv(nm, f.team, ip); bzGave = { name: nm, team: f.team, ip };
   toast(`🔔 ${f.name} 정답! 🏅 +${ip}점`, 2500);
@@ -1142,7 +1143,7 @@ screens.photo = () => {
       </div>`;
     setCtl({
       q: `Q${i + 1} · ${revealed ? '정답!' : STAGE_NAMES[stage]}`, answer: c.name, revealed,
-      win: revealed ? null : { pts: POINTS[stage] },
+      win: revealed ? null : { pts: POINTS[stage], same: true }, // 맞힌 사람 개인 점수도 팀 점수와 같게 (3·2·1)
       can: [
         ...(stage < LAST && !revealed ? [{ a: 'zoom', l: `🔍 ${STAGE_NAMES[stage + 1]} (${POINTS[stage + 1]}점)` }] : []),
         { a: 'reveal', l: '👀 정답 공개' },

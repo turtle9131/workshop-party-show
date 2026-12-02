@@ -212,7 +212,7 @@ function cleanCtl(c) {
   const str = (x, n) => String(x == null ? '' : x).slice(0, n);
   return {
     title: str(c.title, 40), q: str(c.q, 40), home: !!c.home, answer: str(c.answer, 80), detail: str(c.detail, 80), revealed: !!c.revealed,
-    win: c.win && Number.isFinite(+c.win.pts) ? { pts: Math.round(+c.win.pts) } : null,
+    win: c.win && Number.isFinite(+c.win.pts) ? { pts: Math.round(+c.win.pts), same: !!c.win.same } : null,
     can: (Array.isArray(c.can) ? c.can : []).slice(0, 40).map((b) => ({ a: str(b && b.a, 20), v: str(b && b.v, 20), l: str(b && b.l, 30), k: str(b && b.k, 10) })),
   };
 }

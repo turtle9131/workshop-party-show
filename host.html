@@ -81,7 +81,7 @@
   <div class="rpane" id="pane-rank" hidden><div class="rlist" id="rank"></div></div>
   <div class="rpane" id="pane-scn" hidden><div class="scn" id="scn"></div></div>
   <div id="rtoast"></div>
-  <script src="js/scenario.js?v=10"></script>
+  <script src="js/scenario.js?v=11"></script>
   <script>
     // 🎤 사회자 리모컨: 정답지를 보면서 팀 점수 + 맞힌 사람 개인 포인트를 줍니다.
     // 점수 계산·저장은 노트북 진행 화면이 하고, 이 폰은 명령만 보냅니다 (노트북 서버 전용).
@@ -169,24 +169,26 @@
         <div class="ctop"><span>📺 ${esc(c.title)}</span>${c.q ? `<span class="pill">${esc(c.q)}</span>` : ''}</div>
         ${c.home ? '' : '<button class="btn" data-act="goHome" data-confirm="1" style="min-height:40px">🏠 홈으로 (게임 메뉴)</button>'}
         ${c.answer ? `<div class="cans ${c.revealed ? 'rev' : ''}"><small>${c.revealed ? '공개됨' : '정답 (사회자만 보여요)'}</small><b>${esc(c.answer)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</div>` : ''}
-        ${c.win ? `<div class="cwin">${[0, 1].map((t) => `<button data-win="${t}" style="background:${TEAMC[t]}">${esc(teamName(t))} 정답 +${c.win.pts}</button>`).join('')}</div>` : ''}
+        ${c.win ? `<div class="cwin">${[0, 1].map((t) => `<button data-win="${t}" style="background:${TEAMC[t]}">${esc(teamName(t))} 정답 +${c.win.pts}${c.win.same ? `<br><small>맞힌 사람도 +${c.win.pts}</small>` : ''}</button>`).join('')}</div>` : ''}
         <div class="cgrid">${c.can.map((b) => `<button class="btn ${b.k === 'big' ? 'primary big' : short(b) ? 'small' : ''} ${b.k === 'on' ? 'on' : ''}" data-act="${esc(b.a)}" data-v="${esc(b.v)}">${esc(b.l)}</button>`).join('')}</div>
         ${!c.can.length && !c.win ? '<p class="sub" style="text-align:center;color:var(--muted)">이 화면에서는 폰으로 누를 버튼이 없어요.<br>위쪽 +1/+2/+3으로 점수만 줄 수 있어요.</p>' : ''}`;
     }
 
     // "누가 맞혔나요?" 창
     // onSend(who, ip): 고른 사람으로 보낼 명령 (기본: 팀 점수 +n)
-    function pick(t, n, onSend, onlyLabel) {
+    // same: 개인 점수를 팀 점수와 같게 (이 얼굴 누구게 3·2·1점). 칩을 누르면 이번만 바꿀 수 있음
+    function pick(t, n, onSend, onlyLabel, same) {
       const mem = members(t);
+      let pip = same ? n : ip;
       const sh = document.createElement('div'); sh.className = 'ssheet';
       const draw = () => {
         sh.innerHTML = `<div class="ssheet-in pick">
           <div class="head"><h2 style="color:${TEAMC[t]}">${esc(teamName(t))} +${n}</h2><button class="btn" data-x>✕ 취소</button></div>
-          <p class="notice" style="margin:0">누가 맞혔나요? <small style="color:var(--muted)">개인 포인트</small></p>
-          <div class="chips">${[1, 2, 3].map((k) => `<button class="chip ${ip === k ? 'on' : ''}" data-ip="${k}">개인 +${k}</button>`).join('')}</div>
-          <div class="ngrid">${mem.map((x) => `<button class="nbtn" data-who="${esc(x.name)}">${s().leaders && s().leaders.includes(x.name) ? '👑' : ''}${esc(x.name)}<small>${x.pts}점</small></button>`).join('')
+          <p class="notice" style="margin:0">누가 맞혔나요? <small style="color:var(--muted)">${same ? `개인 점수도 팀 점수와 같이 +${n}` : '개인 포인트'}</small></p>
+          <div class="chips">${[1, 2, 3].map((k) => `<button class="chip ${pip === k ? 'on' : ''}" data-ip="${k}">개인 +${k}</button>`).join('')}</div>
+          <div class="ngrid">${mem.map((x) => `<button class="nbtn" data-who="${esc(x.name)}">${s().leaders && s().leaders.includes(x.name) ? '👑' : ''}${esc(x.name)}<small>${x.pts}점 → +${pip}</small></button>`).join('')
             || '<p class="sub" style="color:var(--muted)">팀원 명단이 없어요. 팀 점수만 줄 수 있어요.</p>'}</div>
-          <div class="row">${mem.length ? `<button class="btn" data-all>👥 팀 전원 +${ip}</button>` : ''}<button class="btn primary" data-teamonly>${onlyLabel || `팀 점수만 +${n}`}</button></div>
+          <div class="row">${mem.length ? `<button class="btn" data-all>👥 팀 전원 +${pip}</button>` : ''}<button class="btn primary" data-teamonly>${onlyLabel || `팀 점수만 +${n}`}</button></div>
         </div>`;
       };
       const s = sc;
@@ -195,15 +197,15 @@
         if (e.target === sh) return sh.remove();
         const b = e.target.closest('button'); if (!b) return;
         if (b.hasAttribute('data-x')) return sh.remove();
-        if (b.dataset.ip) { ip = Number(b.dataset.ip); ls.set('host-ip', ip); return draw(); }
+        if (b.dataset.ip) { pip = Number(b.dataset.ip); if (!same) { ip = pip; ls.set('host-ip', ip); } return draw(); }
         let who = [];
         if (b.dataset.who !== undefined) who = [b.dataset.who];
         else if (b.hasAttribute('data-all')) who = mem.map((x) => x.name);
         else if (!b.hasAttribute('data-teamonly')) return;
         sh.remove();
-        if (onSend) { if (await onSend(who, who.length ? ip : 0)) toast(`✅ ${teamName(t)} 정답${who.length ? ` · ${who.length > 3 ? '팀 전원' : who.join(', ')} +${ip}` : ''}`); return; }
-        if (await send({ op: 'team', team: t, n, who, ip: who.length ? ip : 0 })) {
-          toast(`✅ ${teamName(t)} +${n}${who.length ? ` · ${who.length > 3 ? '팀 전원' : who.join(', ')} +${ip}` : ''}`);
+        if (onSend) { if (await onSend(who, who.length ? pip : 0)) toast(`✅ ${teamName(t)} 정답${who.length ? ` · ${who.length > 3 ? '팀 전원' : who.join(', ')} +${pip}` : ''}`); return; }
+        if (await send({ op: 'team', team: t, n, who, ip: who.length ? pip : 0 })) {
+          toast(`✅ ${teamName(t)} +${n}${who.length ? ` · ${who.length > 3 ? '팀 전원' : who.join(', ')} +${pip}` : ''}`);
         }
       });
       document.body.appendChild(sh);
@@ -225,8 +227,8 @@
         await send({ op: 'act', a: b.dataset.act, v: b.dataset.v }); return;
       }
       if (b.dataset.win !== undefined) {
-        const t = Number(b.dataset.win), pts = st.ctl && st.ctl.win ? st.ctl.win.pts : 1;
-        return pick(t, pts, (who, ipv) => send({ op: 'act', a: 'win', v: String(t), team: t, who, ip: ipv }), '정답만 (개인 포인트 없이)');
+        const t = Number(b.dataset.win), w = st.ctl && st.ctl.win, pts = w ? w.pts : 1;
+        return pick(t, pts, (who, ipv) => send({ op: 'act', a: 'win', v: String(t), team: t, who, ip: ipv }), '정답만 (개인 포인트 없이)', !!(w && w.same));
       }
       if (b.dataset.plus) { const [t, n] = b.dataset.plus.split(':').map(Number); return pick(t, n); }
       if (b.dataset.minus) { const t = Number(b.dataset.minus); if (await send({ op: 'team', team: t, n: -1, who: [], ip: 0 })) toast(`${teamName(t)} −1`); return; }
