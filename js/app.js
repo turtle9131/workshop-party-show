@@ -1968,7 +1968,7 @@ screens.gift = () => {
               ${pool.some((x) => x.swap) ? `<p class="sub" style="margin:0;color:var(--muted)">🔄 선물 교환권: 이미 선물을 받은 사람의 선물을 뺏어 옵니다. 뺏긴 사람은 남은 상자에서 다시 뽑아요.</p>` : ''}
             </div>
             <div class="controls">
-              <p class="notice" style="margin:0;text-align:center">🏆 우승팀: ${esc(PRIZE_INFO.win)}<br>👑 팀 리더: ${esc(PRIZE_INFO.leader)}<br>🥇 MVP (개인 점수 1위): ${esc(PRIZE_INFO.mvp)}</p>
+              <p class="notice" style="margin:0;text-align:center">🏆 우승팀: ${esc(PRIZE_INFO.win)}<br>👑 팀 리더: ${esc(PRIZE_INFO.leader)}<br>🥇 MVP (개인 점수 1위): ${esc(PRIZE_INFO.mvp)}${PRIZE_INFO.lose ? `<br>😅 패배팀: ${esc(PRIZE_INFO.lose)} (상품 뽑기 선물은 받아요!)` : ''}</p>
               <button class="btn big gold" data-a="start" ${mem.length ? '' : 'disabled'}>🎁 상자 섞고 시작!</button>
               ${G && G.phase !== 'done' ? '<button class="btn" data-a="resume">▶ 진행 중이던 뽑기 이어서</button>' : ''}
             </div>
@@ -3413,9 +3413,11 @@ screens.awards = () => {
     else if (s === 'team') body = drum ? '<div class="medal drumroll">🥁</div><div class="names-big">팀 우승은…</div>'
       : `<div class="medal pop">${win == null ? '🤝' : '🏆'}</div><div class="names-big pop">${win == null ? '공동 우승!' : esc(S.teams[win].name) + ' 우승!'}</div>
          <p class="notice pop" style="margin:0">🎁 ${esc(PRIZE_INFO.win)}</p>
+         ${win == null || !PRIZE_INFO.lose ? '' : `<p class="notice pop" style="margin:0">😅 ${esc(S.teams[1 - win].name)}: ${esc(PRIZE_INFO.lose)}</p>`}
          <div class="answer">${esc(S.teams[0].name)} ${a} : ${b} ${esc(S.teams[1].name)}</div>`;
     else if (s === 'end') body = `<div class="names-big">🎉 모두 수고하셨습니다!</div>
       <div class="sc-list" style="width:min(520px,100%)">${win == null ? '' : `<div class="sc-row"><span>🏆</span><span>팀 우승</span><b>${esc(S.teams[win].name)}</b></div>`}
+        ${win == null || !PRIZE_INFO.lose ? '' : `<div class="sc-row"><span>🍳</span><span>저녁 준비</span><b>${esc(S.teams[1 - win].name)}</b></div>`}
         ${leaders.length ? `<div class="sc-row"><span>👑</span><span>팀 리더</span><b>${leaders.map(esc).join(', ')}</b></div>` : ''}
         ${top.map((g, i) => `<div class="sc-row"><span>${MED[i][0]}</span><span>${g.list.map((x) => esc(x.n)).join(', ')}</span><b>${g.p}점</b></div>`).join('')}</div>`;
     else {
