@@ -1031,7 +1031,10 @@ screens.chosung = () => {
 
 // ── 📸 확대 사진 퀴즈 ──
 screens.photo = () => {
-  const SCALES = [7, 4, 2.2, 1], POINTS = [4, 3, 2, 1];
+  // 단계: 왼쪽 눈 → 양쪽 눈 → 얼굴 전체 (CELEBS의 eyes 좌표 기준). 정답 공개 때 사진 전체
+  const POINTS = [3, 2, 1], LAST = POINTS.length - 1;
+  const STAGE_NAMES = ['👁 왼쪽 눈', '👀 양쪽 눈', '🙂 얼굴 전체'];
+  let lastT = null; // 직전 화면 위치 → 다음 단계로 부드럽게 줌 아웃
   const order = seededOrder(CELEBS.length, 'photo', S.set);
   let i = 0, stage = 0, revealed = false;
   const cur = () => CELEBS[order[i]];
@@ -1053,20 +1056,20 @@ screens.photo = () => {
   const preload = (k) => { const c = CELEBS[order[k % order.length]]; if (c) new Image().src = 'img/' + c.file; };
 
   function render() {
-    const c = cur(), sc = revealed ? 1 : SCALES[stage];
+    const c = cur();
     main.innerHTML = `
       <div class="screen">
         <div class="head"><h2>📸 이 얼굴 누구게?</h2><span class="sub">빨리 맞힐수록 점수 UP</span></div>
         <div class="stage-wrap">
           <div class="stage photo-stage">
             <div class="photo">
-              <img id="ph" src="img/${c.file}" alt="" style="object-position:${c.fx}% ${c.fy}%;transform-origin:${c.fx}% ${c.fy}%;transform:scale(${sc})">
-              <span class="lvl">Q${i + 1} · 남은 ${leftCount()} · ${revealed ? '정답!' : `${stage + 1}단계 · ${POINTS[stage]}점`}</span>
+              <img id="ph" src="img/${c.file}" alt="" style="position:absolute;left:0;top:0;max-width:none;object-fit:fill;transform-origin:0 0;visibility:hidden">
+              <span class="lvl">Q${i + 1} · 남은 ${leftCount()} · ${revealed ? '정답!' : `${STAGE_NAMES[stage]} · ${POINTS[stage]}점`}</span>
               ${revealed ? `<div class="reveal"><div class="answer pop">${esc(c.name)}</div></div><span class="credit">사진: Wikimedia Commons</span>` : ''}
             </div>
           </div>
           <div class="controls">
-            <div class="row"><button class="btn primary big" data-a="zoom" ${stage >= 3 || revealed ? 'disabled' : ''}>🔍 줌 아웃 (${stage < 3 ? POINTS[stage + 1] + '점으로' : '끝'})</button></div>
+            <div class="row"><button class="btn primary big" data-a="zoom" ${stage >= LAST || revealed ? 'disabled' : ''}>🔍 ${stage < LAST ? `${STAGE_NAMES[stage + 1]} 보기 (${POINTS[stage + 1]}점)` : '마지막 단계'}</button></div>
             <div class="row"><button class="btn" data-a="reveal">👀 정답 공개</button></div>
             <div class="row">
               <button class="btn A" data-a="win" data-v="0" ${revealed ? 'disabled' : ''}>${esc(S.teams[0].name)} +${POINTS[stage]}</button>
@@ -1081,19 +1084,43 @@ screens.photo = () => {
         </div>
       </div>`;
     setCtl({
-      q: `Q${i + 1} · ${revealed ? '정답!' : `${stage + 1}단계`}`, answer: c.name, revealed,
+      q: `Q${i + 1} · ${revealed ? '정답!' : STAGE_NAMES[stage]}`, answer: c.name, revealed,
       win: revealed ? null : { pts: POINTS[stage] },
       can: [
-        ...(stage < 3 && !revealed ? [{ a: 'zoom', l: `🔍 줌 아웃 (${POINTS[stage + 1]}점으로)` }] : []),
+        ...(stage < LAST && !revealed ? [{ a: 'zoom', l: `🔍 ${STAGE_NAMES[stage + 1]} (${POINTS[stage + 1]}점)` }] : []),
         { a: 'reveal', l: '👀 정답 공개' },
         ...(i > 0 ? [{ a: 'prev', l: '◀ 이전' }] : []), { a: 'next', l: '다음 ▶', k: 'big' },
       ],
     });
+    placeSoon();
   }
   // 다음은 안 푼 사진으로 건너뛰고, 이전은 바로 앞 사진
-  const move = (to) => { i = to; stage = 0; revealed = false; savePos(); render(); preload(nextOpen(i + 1, true)); Party.buzzReset(); };
+  const move = (to) => { i = to; stage = 0; revealed = false; lastT = null; savePos(); render(); preload(nextOpen(i + 1, true)); Party.buzzReset(); };
+  // 사진을 틀 안에 배치: 단계별로 보여 줄 영역(가운데 점 · 폭)을 눈 사이 거리 d 기준으로 계산
+  function place() {
+    const img = $('#ph'); if (!img || !img.naturalWidth) return;
+    const box = img.parentElement, fw = box.clientWidth, fh = box.clientHeight, W = img.naturalWidth, H = img.naturalHeight, c = cur();
+    const e = c.eyes || [c.fx - 8, c.fy, c.fx + 8, c.fy];
+    const lx = e[0] / 100 * W, ly = e[1] / 100 * H, rx = e[2] / 100 * W, ry = e[3] / 100 * H;
+    const d = Math.hypot(rx - lx, ry - ly), mx = (lx + rx) / 2, my = (ly + ry) / 2;
+    let s, tx, ty;
+    if (revealed) { // 사진 전체 (틀을 꽉 채우고 얼굴이 보이게)
+      s = Math.max(fw / W, fh / H);
+      tx = Math.min(0, Math.max(fw - W * s, fw / 2 - mx * s)); ty = Math.min(0, Math.max(fh - H * s, fh / 2 - (my + 0.7 * d) * s));
+    } else {
+      const [cx, cy, k] = [[lx, ly, 0.9], [mx, my, 2.1], [mx, my + 0.7 * d, 2.9]][stage];
+      s = fw / (k * d); tx = fw / 2 - cx * s; ty = fh / 2 - cy * s;
+    }
+    const t = `translate(${tx}px, ${ty}px) scale(${s})`;
+    img.style.width = W + 'px'; img.style.height = H + 'px';
+    if (lastT && lastT !== t) { img.style.transition = 'none'; img.style.transform = lastT; void img.offsetWidth; img.style.transition = ''; }
+    img.style.transform = t; img.style.visibility = 'visible'; lastT = t;
+  }
+  const placeSoon = () => { const img = $('#ph'); if (!img) return; if (img.complete && img.naturalWidth) place(); else img.onload = place; };
+  const onResize = () => { lastT = null; place(); };
+  window.addEventListener('resize', onResize); onCleanup(() => window.removeEventListener('resize', onResize));
   actions = {
-    zoom: () => { if (stage < 3) { stage++; sfx.beep(); render(); } },
+    zoom: () => { if (stage < LAST) { stage++; sfx.beep(); render(); } },
     reveal: () => { revealed = true; markDone(); sfx.fanfare(); render(); },
     win: (t) => { addScore(Number(t), POINTS[stage]); sfx.ok(); flash(t === '0' ? 'var(--A)' : 'var(--B)'); revealed = true; markDone(); render(); Party.banner(null); },
     next: () => move(nextOpen(i + 1)),
