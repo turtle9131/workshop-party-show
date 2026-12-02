@@ -386,6 +386,7 @@ screens.sound = () => {
 const AUDIO_QUIZ = {
   music: {
     title: '🎵 1초 노래 퀴즈', sub: '먼저 "정답!" 외친 팀이 도전',
+    clips: [1, 3, 5, 10], // 재생 버튼 (초)
     list: () => SONGS,
     answer: (s) => s.title, detail: (s) => `${s.artist} · ${s.year}`,
     hints: [{ label: '초성 힌트', big: true, text: (s) => chosung(s.title) }, { label: '가수 힌트', text: (s) => '가수: ' + s.artist }],
@@ -393,6 +394,7 @@ const AUDIO_QUIZ = {
   ost: {
     title: '🎬 OST 퀴즈', sub: '어떤 드라마·영화일까?',
     filters: ['전체', '드라마', '영화'],
+    clips: [3, 5, 10], // OST는 1초로는 너무 어려워서 3초부터
     list: ostList,
     answer: (s) => s.work, detail: (s) => `${s.song} - ${s.artist}`,
     hints: [{ label: '장르·연도 힌트', text: (s) => `${s.type} · ${s.year}` }, { label: '초성 힌트', big: true, text: (s) => chosung(s.work) }],
@@ -487,10 +489,7 @@ screens.music = (kind = 'music') => {
           </div>
           <div class="controls">
             <div class="row">
-              <button class="btn primary" data-a="clip" data-v="1">1초</button>
-              <button class="btn primary" data-a="clip" data-v="3">3초</button>
-              <button class="btn primary" data-a="clip" data-v="5">5초</button>
-              <button class="btn primary" data-a="clip" data-v="10">10초</button>
+              ${Q.clips.map((c) => `<button class="btn primary" data-a="clip" data-v="${c}">${c}초</button>`).join('')}
             </div>
             <div class="row">
               <button class="btn" data-a="full">▶ 계속 듣기</button>
@@ -529,7 +528,7 @@ screens.music = (kind = 'music') => {
       : isDft() ? (S.players || []).map((n) => ({ a: 'dwho', v: n, l: `🙋 ${n}` })) : null;
     if (who) return setCtl({
       q: `Q ${i + 1}${filter ? ` · ${filter}` : ''}${isSolo() ? ' · 개인전' : ' · 드래프트'}`, answer: Q.answer(s), detail: Q.detail(s), revealed,
-      can: [{ a: 'clip', v: '1', l: '1초' }, { a: 'clip', v: '3', l: '3초' }, { a: 'clip', v: '5', l: '5초' }, { a: 'stop', l: '■ 정지' },
+      can: [...Q.clips.slice(0, 3).map((c) => ({ a: 'clip', v: String(c), l: c + '초' })), { a: 'stop', l: '■ 정지' },
         ...(hint < Q.hints.length ? [{ a: 'hint', l: '💡 ' + Q.hints[hint].label }] : []), { a: 'reveal', l: '👀 정답 공개' },
         { a: 'next', l: '다음 ▶', k: 'big' }, ...who],
     });
@@ -537,7 +536,7 @@ screens.music = (kind = 'music') => {
       q: `Q ${i + 1}${filter ? ` · ${filter}` : ''}`, answer: Q.answer(s), detail: Q.detail(s), revealed,
       win: revealed ? null : { pts: 1 },
       can: [
-        { a: 'clip', v: '1', l: '1초' }, { a: 'clip', v: '3', l: '3초' }, { a: 'clip', v: '5', l: '5초' }, { a: 'clip', v: '10', l: '10초' },
+        ...Q.clips.map((c) => ({ a: 'clip', v: String(c), l: c + '초' })),
         { a: 'full', l: '▶ 계속 듣기' }, { a: 'stop', l: '■ 정지' },
         ...(hint < Q.hints.length ? [{ a: 'hint', l: '💡 ' + Q.hints[hint].label }] : []),
         { a: 'reveal', l: '👀 정답 공개' },
