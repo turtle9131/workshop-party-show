@@ -596,7 +596,7 @@ screens.music = (kind = 'music') => {
       : isDft() ? (S.players || []).map((n) => ({ a: 'dwho', v: n, l: `🙋 ${n}` })) : null;
     if (who) return setCtl({
       q: `Q ${i + 1}${filter ? ` · ${filter}` : ''}${isSolo() ? ' · 개인전' : ' · 드래프트'}`, answer: Q.answer(s), detail: Q.detail(s), revealed,
-      can: [...Q.clips.slice(0, 3).map((c) => ({ a: 'clip', v: String(c), l: c + '초' })), { a: 'stop', l: '■ 정지' },
+      can: [...Q.clips.map((c) => ({ a: 'clip', v: String(c), l: c + '초' })), { a: 'stop', l: '■ 정지' }, // 사전 게임 중에도 10초까지
         ...(hint < Q.hints.length ? [{ a: 'hint', l: '💡 ' + Q.hints[hint].label }] : []), { a: 'reveal', l: '👀 정답 공개' },
         { a: 'next', l: '다음 ▶', k: 'big' }, ...who],
     });
@@ -3478,6 +3478,9 @@ function onRemote(v) {
     const btn = main.querySelector(sel) || document.querySelector('#buzzcover ' + sel); // 🔔 버저 창 버튼도
     if (!btn || btn.disabled) { toast('🎤 지금 화면에서는 누를 수 없는 버튼이에요'); pushCtl(); return; }
     const before = S.teams.map((t) => t.score);
+    // 사회자 폰이 누른 버튼을 진행 화면에서도 눌린 것처럼 잠깐 표시
+    btn.classList.remove('rpress'); void btn.offsetWidth; btn.classList.add('rpress');
+    setTimeout(() => btn.classList.remove('rpress'), 600);
     remoteClick = true;
     try { btn.click(); } finally { remoteClick = false; }
     const d = S.teams.map((t, k) => t.score - before[k]);
