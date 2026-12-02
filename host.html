@@ -23,7 +23,7 @@
     .rteam .bt button:active, .cwin button:active { transform: scale(.93); filter: brightness(.9); }
     .rteam .bt .minus { grid-column: 1 / -1; min-height: 30px; font-size: 13px; background: var(--surface); border: 1px solid var(--panel-line); box-shadow: var(--hi); text-shadow: none; }
     .rtabs { flex: none; display: flex; gap: 6px; padding: 0 8px 6px; }
-    .rtabs .chip { flex: 1; padding: 8px 4px; font-size: 14px; white-space: nowrap; }
+    .rtabs .chip { flex: 1; padding: 8px 2px; font-size: 13px; white-space: nowrap; min-width: 0; }
     .rpane { flex: 1; min-height: 0; overflow: auto; }
     .rpane[hidden] { display: none; }
     #ans { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
@@ -45,6 +45,23 @@
     .cgrid .btn { min-height: 46px; padding: 6px 4px; font-size: 14px; grid-column: span 2; }
     .cgrid .btn.small { grid-column: span 1; }
     .cgrid .btn.big { grid-column: 1 / -1; min-height: 56px; font-size: 19px; }
+    .scn { display: flex; flex-direction: column; gap: 10px; padding: 0 8px 14px; }
+    .scn-steps { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+    .scn-steps button { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--panel-line); background: var(--surface); font-weight: 800; font-size: 13px; color: var(--muted); }
+    .scn-steps button.on { background: var(--gold); color: #1a1400; border-color: var(--gold); }
+    .scn-steps button.done { color: var(--ink, #fff); }
+    .scn h3 { margin: 0; font-family: var(--title); font-size: 26px; line-height: 1.2; word-break: keep-all; }
+    .scn .tm { color: var(--muted); font-weight: 700; font-size: 13px; }
+    .scn-say { border-left: 4px solid var(--gold); background: rgba(255, 210, 63, .1); border-radius: 0 12px 12px 0; padding: 10px 12px; font-size: 18px; line-height: 1.5; word-break: keep-all; }
+    .scn-say::before { content: '🎤 '; }
+    .scn-say b { color: var(--gold); }
+    .scn-lab { font-size: 12px; font-weight: 800; color: var(--muted); margin: 2px 0 -4px; }
+    .scn ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 15px; line-height: 1.45; word-break: keep-all; }
+    .scn table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .scn td, .scn th { border-bottom: 1px solid var(--panel-line); padding: 6px 4px; text-align: left; }
+    .scn th { color: var(--muted); font-size: 12px; }
+    .scn-nav { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 4px; background: linear-gradient(180deg, transparent, var(--bg, #0d0b1e) 30%); }
+    .scn-nav .btn { min-height: 52px; font-size: 17px; }
     #rtoast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 90; background: rgba(22, 19, 46, .92); border: 1px solid rgba(255, 255, 255, .2); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 14px 40px rgba(0, 0, 0, .55);
       padding: 11px 18px; border-radius: 14px; font-weight: 800; display: none; max-width: 90vw; text-align: center; }
   </style>
@@ -56,12 +73,15 @@
     <button class="chip on" data-tab="ctl">🎮 진행</button>
     <button class="chip" data-tab="ans">📋 정답지</button>
     <button class="chip" data-tab="rank">🏅 개인</button>
+    <button class="chip" data-tab="scn">📜 순서</button>
     <button class="chip" id="undo">↩️ 취소</button>
   </div>
   <div class="rpane" id="pane-ctl"><div class="cbox" id="ctl"></div></div>
   <div class="rpane" id="pane-ans" hidden><iframe id="ans" title="정답지"></iframe></div>
   <div class="rpane" id="pane-rank" hidden><div class="rlist" id="rank"></div></div>
+  <div class="rpane" id="pane-scn" hidden><div class="scn" id="scn"></div></div>
   <div id="rtoast"></div>
+  <script src="js/scenario.js?v=1"></script>
   <script>
     // 🎤 사회자 리모컨: 정답지를 보면서 팀 점수 + 맞힌 사람 개인 포인트를 줍니다.
     // 점수 계산·저장은 노트북 진행 화면이 하고, 이 폰은 명령만 보냅니다 (노트북 서버 전용).
@@ -192,9 +212,12 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.tab) {
         document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
-        ['ctl', 'ans', 'rank'].forEach((k) => { $('#pane-' + k).hidden = b.dataset.tab !== k; });
+        ['ctl', 'ans', 'rank', 'scn'].forEach((k) => { $('#pane-' + k).hidden = b.dataset.tab !== k; });
+        ls.set('host-tab', b.dataset.tab);
+        if (b.dataset.tab === 'scn') renderScn();
         return;
       }
+      if (b.dataset.scn !== undefined) { scnAt = Math.max(0, Math.min(SCENARIO.length - 1, Number(b.dataset.scn))); ls.set('host-scn', scnAt); renderScn(); $('#pane-scn').scrollTop = 0; return; }
       if (!st) return;
       if (b.dataset.act !== undefined) { await send({ op: 'act', a: b.dataset.act, v: b.dataset.v }); return; }
       if (b.dataset.win !== undefined) {
@@ -206,6 +229,25 @@
       if (b.dataset.ind) { const [t, n, ...rest] = b.dataset.ind.split('|'); await send({ op: 'indiv', team: Number(t), n: Number(n), who: [rest.join('|')] }); return; }
       if (b.id === 'undo') { if (confirm('방금 준 점수를 취소할까요?')) { if (await send({ op: 'undo' })) toast('↩️ 취소했어요'); } }
     });
+
+    // 📜 시나리오: 단계 카드 하나씩 (보던 단계는 폰에 저장)
+    let scnAt = Math.min(Number(ls.get('host-scn')) || 0, SCENARIO.length - 1);
+    function renderScn() {
+      const s = SCENARIO[scnAt], n = SCENARIO.length;
+      const says = (a) => (a || []).map((x) => `<div class="scn-say">${x}</div>`).join('');
+      const list = (lab, a) => (a && a.length ? `<div class="scn-lab">${lab}</div><ul>${a.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
+      const table = s.table ? `<table><tr>${s.table[0].map((h) => `<th>${h}</th>`).join('')}</tr>${s.table.slice(1).map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>` : '';
+      $('#scn').innerHTML = `
+        <div class="scn-steps">${SCENARIO.map((x, k) => `<button data-scn="${k}" class="${k === scnAt ? 'on' : k < scnAt ? 'done' : ''}" title="${esc(x.t)}">${k}</button>`).join('')}</div>
+        <div><div class="tm">${scnAt} / ${n - 1} · ${s.m}</div><h3>${s.t}</h3></div>
+        ${says(s.say)}${list('🖐 할 일', s.do)}${table}${says(s.after)}${list('💡 팁', s.tip)}
+        <div class="scn-nav">
+          <button class="btn" data-scn="${scnAt - 1}" ${scnAt ? '' : 'disabled'}>◀ 이전</button>
+          <button class="btn primary" data-scn="${scnAt + 1}" ${scnAt < n - 1 ? '' : 'disabled'}>${scnAt < n - 1 ? `다음 ▶<br><small>${SCENARIO[scnAt + 1].t}</small>` : '끝'}</button>
+        </div>`;
+      const on = $('.scn-steps .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+    if (ls.get('host-tab') === 'scn') document.querySelector('[data-tab="scn"]').click();
 
     connect();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (!es || es.readyState === 2)) connect(); });
