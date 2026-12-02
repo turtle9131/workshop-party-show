@@ -164,6 +164,7 @@ function partyHostView() {
 }
 function partyPlayerView(m) {
   const a = P.act, v = { t: 'party', me: { id: m.id, name: m.name, team: m.team }, teamNames: P.teamNames, kind: a.kind };
+  v.canLeave = !P.started; // 첫 게임이 열리기 전까지만 폰에서 이름 다시 고르기 가능
   const nm = (id) => (P.members.get(id) || {}).name || '';
   if (a.kind === 'buzz') {
     v.first = a.first; v.excluded = a.out.includes(m.id) || (m.team >= 0 && a.exclude.includes(m.team));
@@ -456,8 +457,15 @@ async function partyApi(route, req, res, q) {
   // 참가자 동작
   const me = b.pt ? pMembers().find((m) => m.pt === b.pt) : null;
   const a = P.act;
-  if (['buzz', 'pass', 'stroke', 'clear', 'answer'].includes(route)) {
+  if (['buzz', 'pass', 'stroke', 'clear', 'answer', 'leave'].includes(route)) {
     if (!me) return json(res, 403, { error: 'auth' });
+    if (route === 'leave') { // 📱 이름 다시 고르기: 내 접속을 지우고 이름 잠금을 풂 (게임 시작 전만)
+      if (P.started) return json(res, 409, { error: 'started' });
+      P.members.delete(me.id);
+      for (const s of [...P.subs]) if (s.id === me.id) { P.subs.delete(s); s.res.end(); }
+      pBroadcast();
+      return json(res, 200, { ok: true });
+    }
     if (route === 'buzz') {
       if (a.kind !== 'buzz' || a.done || a.out.includes(me.id) || (me.team >= 0 && a.exclude.includes(me.team))) return json(res, 409, { error: 'late' });
       let k = a.queue.findIndex((x) => x.id === me.id);
@@ -503,6 +511,7 @@ async function partyApi(route, req, res, q) {
   }
   if (route === 'act') {
     const op = b.op;
+    if (op !== 'idle') P.started = true; // 게임이 한 번이라도 열리면 폰의 '이름 다시 고르기'를 닫음
     if (op === 'idle') P.act = { kind: 'idle' };
     else if (op === 'buzz' || (op === 'buzzReset' && a.kind !== 'buzz')) P.act = { kind: 'buzz', first: null, queue: [], exclude: [], out: [] };
     else if (op === 'buzzReset') Object.assign(a, { done: false, first: null, queue: [], out: [], exclude: Array.isArray(b.exclude) ? b.exclude.filter((t) => t === 0 || t === 1) : [] });

@@ -172,7 +172,9 @@
       else if (v.kind === 'allin') body = allinHtml();
       else body = `<p class="notice" style="margin:0;text-align:center">✅ 접속 완료! 진행 화면(TV)을 봐 주세요.</p>
         <p class="sub" style="margin:0;text-align:center;color:var(--muted)">노래·OST·초성·사진 퀴즈 때 이 화면이 🔔 버저로 바뀝니다.</p>
-        <div id="idleScore" class="sc-wrap">${scoreHtml()}</div>`;
+        <div id="idleScore" class="sc-wrap">${scoreHtml()}</div>
+        ${v.canLeave ? `<button class="btn" id="relog" style="margin-top:8px">🔄 내 이름이 아니에요 · 다시 고르기</button>`
+          : `<p class="sub" style="margin:0;text-align:center;color:var(--muted);font-size:13px">이름이 잘못됐다면 사회자에게 말해 주세요</p>`}`;
       main.innerHTML = `<div class="screen">${head}${body}</div>`;
       bind();
       if (v.kind !== prevKind) buzz(40);
@@ -363,6 +365,16 @@
         post('pass', { pt: me.pt, to: Number(b.dataset.pass) }).catch(() => null);
       }));
       if (document.getElementById('pc')) setupPad();
+      const relog = document.getElementById('relog');
+      if (relog) relog.onclick = async () => {
+        if (!confirm(`${v.me.name} 님 접속을 풀고 이름을 다시 고를까요?`)) return;
+        try {
+          const r = await post('leave', { pt: me.pt });
+          if (r.status === 409) return alert('게임이 이미 시작돼서 바꿀 수 없어요. 사회자에게 말해 주세요.');
+          if (!r.ok) throw new Error();
+          store(null); lobby();
+        } catch (e) { alert('서버에 연결할 수 없어요. 다시 시도해 주세요.'); }
+      };
       const send = document.getElementById('send');
       if (send) {
         const inp = document.getElementById('ans');
