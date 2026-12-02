@@ -1778,7 +1778,7 @@ screens.allin = () => {
 };
 
 // ── 🎁 패배팀 상품 뽑기 ──
-// 상자(보조배터리·와인)를 섞어 놓고, 패배팀이 한 명씩 상자 번호를 골라 엽니다.
+// 상자(보조배터리·다크초콜릿)를 섞어 놓고, 패배팀이 한 명씩 상자 번호를 골라 엽니다.
 // 🔄 선물 교환권: 이미 선물을 받은 사람 한 명을 골라 그 선물을 뺏어 오고, 뺏긴 사람은 남은 상자에서 다시 뽑습니다.
 screens.gift = () => {
   let G = S.gift && S.gift.boxes ? S.gift : null, busy = false, playActs = null;
@@ -1793,7 +1793,9 @@ screens.gift = () => {
     const [a, b] = S.teams.map((t) => t.score);
     let team = G ? G.team : a === b ? 1 : a < b ? 0 : 1;
     const hasSwap = LOSER_GIFTS.some((x) => x.swap);
-    const pool = (Array.isArray(S.giftPool) ? S.giftPool : LOSER_GIFTS).filter((x) => hasSwap || !x.swap).map((x) => ({ ...x }));
+    // 상자 개수를 바꿔 저장해 둔 구성은 상품 종류가 같을 때만 씀 (상품이 바뀌면 새 구성으로)
+    const same = Array.isArray(S.giftPool) && S.giftPool.map((x) => x.n).join() === LOSER_GIFTS.map((x) => x.n).join();
+    const pool = (same ? S.giftPool : LOSER_GIFTS).filter((x) => hasSwap || !x.swap).map((x) => ({ ...x }));
     function draw() {
       const mem = teamMembers(team), boxes = pool.reduce((s, x) => s + x.c, 0), real = pool.filter((x) => !x.swap).reduce((s, x) => s + x.c, 0);
       main.innerHTML = `
@@ -1808,7 +1810,7 @@ screens.gift = () => {
               ${pool.some((x) => x.swap) ? `<p class="sub" style="margin:0;color:var(--muted)">🔄 선물 교환권: 이미 선물을 받은 사람의 선물을 뺏어 옵니다. 뺏긴 사람은 남은 상자에서 다시 뽑아요.</p>` : ''}
             </div>
             <div class="controls">
-              <p class="notice" style="margin:0;text-align:center">🏆 우승팀: ${esc(PRIZE_INFO.win)}<br>👑 MVP (개인 점수 1위): ${esc(PRIZE_INFO.mvp)}</p>
+              <p class="notice" style="margin:0;text-align:center">🏆 우승팀: ${esc(PRIZE_INFO.win)}<br>👑 팀 리더: ${esc(PRIZE_INFO.leader)}<br>🥇 MVP (개인 점수 1위): ${esc(PRIZE_INFO.mvp)}</p>
               <button class="btn big gold" data-a="start" ${mem.length ? '' : 'disabled'}>🎁 상자 섞고 시작!</button>
               ${G && G.phase !== 'done' ? '<button class="btn" data-a="resume">▶ 진행 중이던 뽑기 이어서</button>' : ''}
               <button class="btn" data-a="roulette">🎰 벌칙 룰렛</button>
@@ -3237,7 +3239,8 @@ screens.awards = () => {
   const groups = [];
   ranked().filter((x) => x.p > 0).forEach((x) => { const g = groups[groups.length - 1]; if (g && g.p === x.p) g.list.push(x); else groups.push({ p: x.p, list: [x] }); });
   const top = groups.slice(0, 3);
-  const steps = ['intro', 'team', ...top.map((_, i) => i).reverse(), 'end'];
+  const leaders = Array.isArray(S.leaders) ? S.leaders.filter(Boolean) : [];
+  const steps = ['intro', 'team', ...(leaders.length ? ['lead'] : []), ...top.map((_, i) => i).reverse(), 'end'];
   let k = 0, timers = [];
   onCleanup(() => timers.forEach(clearTimeout));
   const tag = (x) => `${S.leaders && S.leaders.includes(x.n) ? '👑 ' : ''}${esc(x.n)} <small style="color:var(--${x.t ? 'B' : 'A'})">${esc(S.teams[x.t].name)}</small>`;
@@ -3246,13 +3249,17 @@ screens.awards = () => {
   function show(drum) {
     const s = steps[k];
     let body = '';
-    if (s === 'intro') body = `<div class="medal">🏆</div><div class="names-big">시상식</div><p class="notice" style="margin:0">팀 우승 → 개인 3위 → 2위 → 1위(MVP) 순서로 공개합니다</p>`;
+    if (s === 'intro') body = `<div class="medal">🏆</div><div class="names-big">시상식</div><p class="notice" style="margin:0">팀 우승 → ${leaders.length ? '팀 리더 상 → ' : ''}개인 3위 → 2위 → 1위(MVP) 순서로 공개합니다</p>`;
+    else if (s === 'lead') body = `<div class="medal pop">👑</div><p class="notice" style="margin:0">팀을 이끈 리더들에게</p>
+         <div class="names-big pop">${leaders.map((n) => { const x = allPlayers().find((p) => p.n === n); return x ? tag(x) : esc(n); }).join('<br>')}</div>
+         <p class="notice pop" style="margin:0">🎁 ${esc(PRIZE_INFO.leader)}</p>`;
     else if (s === 'team') body = drum ? '<div class="medal drumroll">🥁</div><div class="names-big">팀 우승은…</div>'
       : `<div class="medal pop">${win == null ? '🤝' : '🏆'}</div><div class="names-big pop">${win == null ? '공동 우승!' : esc(S.teams[win].name) + ' 우승!'}</div>
          <p class="notice pop" style="margin:0">🎁 ${esc(PRIZE_INFO.win)}</p>
          <div class="answer">${esc(S.teams[0].name)} ${a} : ${b} ${esc(S.teams[1].name)}</div>`;
     else if (s === 'end') body = `<div class="names-big">🎉 모두 수고하셨습니다!</div>
       <div class="sc-list" style="width:min(520px,100%)">${win == null ? '' : `<div class="sc-row"><span>🏆</span><span>팀 우승</span><b>${esc(S.teams[win].name)}</b></div>`}
+        ${leaders.length ? `<div class="sc-row"><span>👑</span><span>팀 리더</span><b>${leaders.map(esc).join(', ')}</b></div>` : ''}
         ${top.map((g, i) => `<div class="sc-row"><span>${MED[i][0]}</span><span>${g.list.map((x) => esc(x.n)).join(', ')}</span><b>${g.p}점</b></div>`).join('')}</div>`;
     else {
       const g = top[s];
@@ -3275,7 +3282,7 @@ screens.awards = () => {
   // 두구두구 2.4초 → 공개
   function reveal() {
     const s = steps[k];
-    if (s === 'intro' || s === 'end') { show(false); if (s === 'end') sfx.fanfare(); return; }
+    if (s === 'intro' || s === 'end' || s === 'lead') { show(false); if (s === 'lead') { sfx.fanfare(); flash('var(--gold)'); } if (s === 'end') sfx.fanfare(); return; }
     show(true);
     for (let i = 0; i < 24; i++) timers.push(setTimeout(() => tone(180 + (i % 2) * 30, 0.06, 'triangle', 0.25), i * 100));
     timers.push(setTimeout(() => { show(false); sfx.fanfare(); flash('var(--gold)'); }, 2500));
