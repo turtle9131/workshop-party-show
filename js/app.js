@@ -13,7 +13,7 @@ const S = (() => {
   const def = { teams: [{ name: 'A팀', score: 0 }, { name: 'B팀', score: 0 }], penalties: DEFAULT_PENALTIES.slice(), set: 1 };
   try { return Object.assign(def, JSON.parse(localStorage.getItem(STORE_KEY)) || {}); } catch (e) { return def; }
 })();
-function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 환경 */ } }
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 환경 */ } renderIndivBar(); }
 
 let toastTimer;
 function toast(msg, ms = 2200) {
@@ -102,6 +102,29 @@ function addIndiv(name, t, n) {
   x.t = t; x.p = Math.max(0, x.p + n);
   save(); pushScores();
 }
+// ── 화면 아래 개인 점수 띠: 팀이 정해지면 개인 점수, 그 전(사전 게임·드래프트)에는 사전 게임 점수 ──
+// 결과를 발표하는 화면(리더 발표 · 시상식)에서는 미리 보이지 않게 숨김. ⚙️ 설정에서 끌 수 있음
+const INDIV_BAR_HIDE = new Set(['preResult', 'awards']);
+var indivReady; // 첫 화면이 뜬 뒤부터 그림 (불러오는 도중 save() 에서 불려도 안전하게)
+let indivPrev = {};
+function renderIndivBar() {
+  const el = document.getElementById('indivbar'); if (!el || !indivReady) return;
+  let list = [];
+  if (S.roster) list = ranked();
+  else if (S.pre && (S.players || []).length) {
+    let r = 0, prev = null;
+    list = preRank().map((x, k) => { if (x.p !== prev) { r = k + 1; prev = x.p; } return { n: x.n, p: x.p, r, t: S.dft ? dftTeamOf(x.n) : -1 }; });
+  }
+  const hide = S.indivBar === false || !list.length || INDIV_BAR_HIDE.has(current);
+  el.hidden = hide;
+  if (hide) return;
+  const medal = (r) => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r + '.');
+  el.innerHTML = '<span class="ib-t">🏅 개인</span>' + list.map((x) =>
+    `<span class="ib ${x.t === 0 ? 'A' : x.t === 1 ? 'B' : ''} ${indivPrev[x.n] !== undefined && x.p > indivPrev[x.n] ? 'up' : ''}">${medal(x.r)} ${esc(x.n)}<b>${x.p}</b></span>`).join('');
+  const now = {}; list.forEach((x) => { now[x.n] = x.p; }); indivPrev = now;
+  setTimeout(() => el.querySelectorAll('.ib.up').forEach((b) => b.classList.remove('up')), 350);
+}
+
 // 동점은 같은 등수 (1, 1, 3 …)
 function ranked() {
   const list = allPlayers().sort((a, b) => b.p - a.p || a.n.localeCompare(b.n, 'ko'));
@@ -203,7 +226,7 @@ function go(name, ...args) {
   const g = GAMES.find((x) => x.key === name);
   CTL = { title: g ? `${g.ic} ${g.t}` : (SCREEN_NAMES[name] || name), can: [] }; // 화면이 render 때 setCtl로 채움
   screens[name](...args);
-  pushCtl();
+  pushCtl(); indivReady = true; renderIndivBar();
 }
 
 // ── 🎤 사회자 폰 진행 버튼 ──
@@ -3235,6 +3258,7 @@ screens.settings = () => {
         <label>홈 화면에 보일 게임</label>
         <div class="row" style="justify-content:flex-start">
           <button class="btn ${S.showHidden ? 'on' : ''}" data-a="hidden">🕵️ 마피아 · 🤥 라이어 홈에 보이기: <b>${S.showHidden ? 'ON' : 'OFF'}</b></button>
+          <button class="btn ${S.indivBar !== false ? 'on' : ''}" data-a="indivbar">🏅 화면 아래 개인 점수: <b>${S.indivBar !== false ? 'ON' : 'OFF'}</b></button>
         </div>
         <div class="row">
           <button class="btn primary big" data-a="save">저장</button>
@@ -3251,6 +3275,11 @@ screens.settings = () => {
       S.wifi = ssid ? { ssid, pass: $('#wpass').value } : null;
       document.querySelector('a[href^="answers.html"]').href = 'answers.html?set=' + S.set;
       save(); renderScore(); pushScores(); sfx.ok(); toast('저장했어요');
+    },
+    indivbar: (v, el) => { // 누르면 바로 저장
+      S.indivBar = S.indivBar === false; save(); sfx.ok();
+      el.classList.toggle('on', S.indivBar); el.querySelector('b').textContent = S.indivBar ? 'ON' : 'OFF';
+      toast(S.indivBar ? '화면 아래에 개인 점수를 보여요' : '화면 아래 개인 점수를 숨겼어요');
     },
     hidden: (v, el) => { // 누르면 바로 저장 (다른 입력칸은 그대로)
       S.showHidden = !S.showHidden; save(); sfx.ok();
