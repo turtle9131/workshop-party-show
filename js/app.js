@@ -1073,7 +1073,7 @@ screens.photo = () => {
   // 단계: 왼쪽 눈 → 양쪽 눈 → 얼굴 전체 (CELEBS의 eyes 좌표 기준). 정답 공개 때 사진 전체
   const POINTS = [3, 2, 1], LAST = POINTS.length - 1;
   const STAGE_NAMES = ['👁 왼쪽 눈', '👀 양쪽 눈', '🙂 얼굴 전체'];
-  let lastT = null; // 직전 화면 위치 → 다음 단계로 부드럽게 줌 아웃
+  let lastT = null, lastClip = 'inset(0px 0px 0px 0px)'; // 직전 화면 위치·가림 → 다음 단계로 부드럽게 줌 아웃
   const order = seededOrder(CELEBS.length, 'photo', S.set);
   let i = 0, stage = 0, revealed = false;
   const cur = () => CELEBS[order[i]];
@@ -1147,12 +1147,20 @@ screens.photo = () => {
       s = Math.max(fw / W, fh / H);
       tx = Math.min(0, Math.max(fw - W * s, fw / 2 - mx * s)); ty = Math.min(0, Math.max(fh - H * s, fh / 2 - (my + 0.7 * d) * s));
     } else {
-      const [cx, cy, k] = [[lx, ly, 0.9], [mx, my, 2.1], [mx, my + 0.7 * d, 2.9]][stage];
+      const [cx, cy, k] = [[lx, ly, 0.9], [mx, my, 1.9], [mx, my + 0.7 * d, 2.9]][stage];
       s = fw / (k * d); tx = fw / 2 - cx * s; ty = fh / 2 - cy * s;
     }
+    // 2단계(양쪽 눈)는 두 눈 높이의 가로 띠만 남기고 위아래(눈썹·코·입)를 가림. 다른 단계는 가림 없음
+    const band = 0.32 * d, clip = !revealed && stage === 1
+      ? `inset(${Math.max(0, my - band)}px 0px ${Math.max(0, H - my - band)}px 0px)` : 'inset(0px 0px 0px 0px)';
     const t = `translate(${tx}px, ${ty}px) scale(${s})`;
     img.style.width = W + 'px'; img.style.height = H + 'px';
-    if (lastT && lastT !== t) { img.style.transition = 'none'; img.style.transform = lastT; void img.offsetWidth; img.style.transition = ''; }
+    img.style.transition = 'transform .9s cubic-bezier(.3, .7, .2, 1), clip-path .9s cubic-bezier(.3, .7, .2, 1)';
+    img.style.clipPath = clip;
+    if (lastT && lastT !== t) { // 새로 그려진 사진을 직전 위치에서 시작시켜 부드럽게 이동
+      const tr = img.style.transition; img.style.transition = 'none'; img.style.transform = lastT; img.style.clipPath = lastClip; void img.offsetWidth; img.style.transition = tr; img.style.clipPath = clip;
+    }
+    lastClip = clip;
     img.style.transform = t; img.style.visibility = 'visible'; lastT = t;
   }
   const placeSoon = () => { const img = $('#ph'); if (!img) return; if (img.complete && img.naturalWidth) place(); else img.onload = place; };
