@@ -2,23 +2,24 @@
 
 // ── 🎵 1초 노래 퀴즈 ──────────────────────────────────────────
 // id: YouTube 영상 ID (youtube.com/watch?v=여기), start: 재생 시작 초
+// ⚠ start부터 10초(힌트 구간) 안에 제목 가사가 나오는 곡은 넣지 않음 (바로 정답이 들림)
 const SONGS = [
-  { artist: '원더걸스', title: 'Tell Me', year: 2007, id: '2nxIYH11FhM', start: 0 },
+  { artist: '김건모', title: '잘못된 만남', year: 1995, id: 'n2AsXQtK8aA', start: 0 },
   { artist: '원더걸스', title: 'Nobody', year: 2008, id: '_GhqtSit0Vk', start: 0 },
   { artist: '소녀시대', title: 'Gee', year: 2009, id: '12OHeq-qYwI', start: 0 },
   { artist: '소녀시대', title: '소원을 말해봐', year: 2009, id: '595byJz-obI', start: 0 },
-  { artist: '빅뱅', title: '거짓말', year: 2007, id: 'ZwKA-9t3T8E', start: 0 },
+  { artist: 'BLACKPINK', title: '뚜두뚜두', year: 2018, id: 'IHNzOHi8sJs', start: 0 },
   { artist: '빅뱅', title: '하루하루', year: 2008, id: '6I4Ygo0dwRs', start: 0 },
   { artist: '동방신기', title: '주문 (MIROTIC)', year: 2008, id: '9r1lvcI-D6k', start: 0 },
   { artist: '카라', title: '미스터', year: 2009, id: 'OJCXioChJ5w', start: 0 },
   { artist: '2NE1', title: '내가 제일 잘 나가', year: 2011, id: 'n3RH-8T430w', start: 0 },
-  { artist: '슈퍼주니어', title: '쏘리 쏘리', year: 2009, id: 'z6mBeFsL1Ao', start: 0 },
+  { artist: '방탄소년단', title: '봄날', year: 2017, id: 'xEeFrLSkMm8', start: 0 },
   { artist: '샤이니', title: '누난 너무 예뻐', year: 2008, id: 'UyEkTQ0OVXw', start: 0 },
   { artist: '아이유', title: '좋은 날', year: 2010, id: 'V6WWJNpIJN4', start: 0 },
-  { artist: '싸이', title: '강남스타일', year: 2012, id: 'y5ggaJEyhzU', start: 0 },
+  { artist: '아이유', title: '밤편지', year: 2017, id: 'BzYnNdJhZQw', start: 0 },
   { artist: '버스커 버스커', title: '벚꽃 엔딩', year: 2012, id: 'jrYIZ9VgmKo', start: 0 },
   { artist: '티아라', title: 'Roly-Poly', year: 2011, id: 'Pws7laZhyP0', start: 0 },
-  { artist: '로제 & Bruno Mars', title: 'APT.', year: 2024, id: 'qzDJnlrqNyo', start: 0 },
+  { artist: 'NewJeans', title: 'Hype Boy', year: 2022, id: '11cta61wi0g', start: 0 },
   { artist: 'HUNTR/X (케이팝 데몬 헌터스)', title: 'Golden', year: 2025, id: 'fPLAgY5bU1Y', start: 0 },
   { artist: 'G-DRAGON', title: 'HOME SWEET HOME', year: 2024, id: 'fLi0EJfi_vg', start: 0 },
   { artist: '우즈 (WOODZ)', title: 'Drowning', year: 2023, id: 'NbKH4iZqq1Y', start: 0 },
@@ -35,7 +36,7 @@ const SONGS = [
   { artist: '빅뱅', title: '뱅뱅뱅', year: 2015, id: 'zhHh3jtjRWI', start: 0 },
   { artist: 'TWICE', title: 'CHEER UP', year: 2016, id: '0a1zTx1R0KE', start: 0 },
   { artist: '방탄소년단', title: '불타오르네', year: 2016, id: 'ZbWo60LyvXc', start: 0 },
-  { artist: 'iKON', title: '사랑을 했다', year: 2018, id: 'pd9ijpnkD-Y', start: 0 },
+  { artist: '잔나비', title: '주저하는 연인들을 위해', year: 2019, id: 'GpQ222I1ULc', start: 0 },
   { artist: '황가람', title: '나는 반딧불', year: 2024, id: 'xL_cd1DJan8', start: 0 },
   { artist: '코르티스 (CORTIS)', title: 'REDRED', year: 2026, id: 'llsR2eTdlI4', start: 0 },
 ];
