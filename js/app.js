@@ -301,7 +301,10 @@ window.onYouTubeIframeAPIReady = function () {
           try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch (err) { /* 자막 없음 */ }
           if (!ytUnlocked) { ytUnlocked = true; if ($('#yt-wrap').classList.contains('yt-setup')) { sfx.ok(); toast('🔊 소리 준비 완료! 아래 [완료]를 눌러주세요'); } }
           if (onYtPlaying) onYtPlaying(true);
-        } else if (onYtPlaying) onYtPlaying(false);
+        } else {
+          if (e.data === YT.PlayerState.ENDED && bgm.id && bgm.loop) { yt.seekTo(bgm.start || 0, true); yt.playVideo(); return; } // 짧은 음악 힌트는 반복
+          if (onYtPlaying) onYtPlaying(false);
+        }
       },
       onError: (e) => {
         stopClip();
@@ -340,15 +343,17 @@ function stopClip() {
 }
 
 // 🎵 배경음악 (초성 퀴즈): 같은 YouTube 플레이어로 작게 틀어 둠. 버저가 울리면 더 작게
-const bgm = { id: null, vol: 22, duck: 6 };
-function bgmPlay(id) {
+const bgm = { id: null, vol: 22, duck: 6, loop: false, start: 0 };
+// o: { start: 시작 초(없으면 처음 30분 중 아무 데), vol: 음량, loop: 끝나면 반복 }
+function bgmPlay(id, o = {}) {
   if (!ytReady || !id) return;
+  bgm.vol = o.vol || 22; bgm.loop = !!o.loop; bgm.start = o.start || 0;
   const st = yt.getPlayerState ? yt.getPlayerState() : -1, P = YT.PlayerState;
   if (bgm.id === id && ytCurrent === id && (st === P.PLAYING || st === P.BUFFERING)) return; // 이미 재생(불러오는) 중
   if (clipPoll) { clearInterval(clipPoll); clipPoll = null; }
   yt.setVolume(bgm.vol);
   if (bgm.id === id && ytCurrent === id && st === P.PAUSED) yt.playVideo();
-  else yt.loadVideoById({ videoId: id, startSeconds: Math.floor(Math.random() * 1800) }); // 처음 30분 중 아무 데서나
+  else yt.loadVideoById({ videoId: id, startSeconds: o.start != null ? o.start : Math.floor(Math.random() * 1800) }); // 분위기 음악은 처음 30분 중 아무 데서나
   bgm.id = id; ytCurrent = id;
 }
 function bgmDuck(on) { if (bgm.id && ytReady) yt.setVolume(on ? bgm.duck : bgm.vol); }
@@ -993,6 +998,8 @@ screens.chosung = () => {
   const cats = ['전체', ...Object.keys(CHOSUNG)];
   const hangulLen = (w) => [...w].filter((ch) => ch >= '가' && ch <= '힣').length;
   let cat = S.chosungCat && cats.includes(S.chosungCat) ? S.chosungCat : '전체', pool = [], i = 0, keep = 0, revealed = false, stopTimer = null;
+  let mhint = false; // 🎵 음악 힌트를 쓴 문제 → 1점, 정답 관련 음악 재생 (다음 문제에서 분위기 음악으로 돌아감)
+  const hintId = () => (typeof CHOSUNG_HINT !== 'undefined' && pool[i] ? CHOSUNG_HINT[pool[i].w] : null);
   // 카테고리별 진행 위치 + 이미 푼(정답 공개된) 단어를 기억 → 카테고리를 오가도 푼 문제는 다시 안 나옴
   // 문제 순서는 그대로 두고 건너뛰기만 하므로 정답지 번호와 계속 일치
   if (!S.chosungPos) S.chosungPos = {};
@@ -1016,7 +1023,7 @@ screens.chosung = () => {
     i = nextOpen(S.chosungPos[pk()] || 0); savePos();
   }
   const leftCount = () => { const d = done(); return pool.filter((q) => !d.has(q.w)).length; };
-  const pts = () => Math.max(1, 3 - keep);
+  const pts = () => (mhint ? 1 : Math.max(1, 3 - keep));
 
   function render() {
     const q = pool[i], maxKeep = hangulLen(q.w) - 1;
@@ -1034,6 +1041,7 @@ screens.chosung = () => {
           </div>
           <div class="controls">
             <div class="row"><button class="btn primary" data-a="timer">⏱ 10초</button><button class="btn gold" data-a="more" ${revealed || keep >= maxKeep ? 'disabled' : ''}>💡 한 글자 공개</button></div>
+            ${hintId() ? `<div class="row"><button class="btn ${mhint ? 'on' : 'gold'}" data-a="mhint" ${mhint || revealed ? 'disabled' : ''}>${mhint ? '🎵 음악 힌트 재생 중 (1점)' : '🎵 음악 힌트 (1점으로)'}</button></div>` : ''}
             <div class="row"><button class="btn" data-a="reveal">👀 정답</button></div>
             <div class="row">
               <button class="btn A" data-a="win" data-v="0" ${revealed ? 'disabled' : ''}>${esc(S.teams[0].name)} +${pts()}</button>
@@ -1053,6 +1061,7 @@ screens.chosung = () => {
       can: [
         { a: 'timer', l: '⏱ 10초' },
         ...(!revealed && keep < maxKeep ? [{ a: 'more', l: '💡 한 글자 공개' }] : []),
+        ...(hintId() && !mhint && !revealed ? [{ a: 'mhint', l: '🎵 음악 힌트 (1점)' }] : []),
         { a: 'reveal', l: '👀 정답 공개' }, { a: 'next', l: '다음 ▶', k: 'big' },
         { a: 'bgm', l: `🎵 배경음악 ${S.chBgm === false ? 'OFF' : 'ON'}` },
       ],
@@ -1060,27 +1069,31 @@ screens.chosung = () => {
     bgmSync();
   }
   // 문제의 카테고리에 맞는 배경음악 (같은 카테고리면 이어서 재생)
-  const bgmSync = () => { if (S.chBgm === false) bgmStop(); else { bgmPlay((CHOSUNG_BGM[pool[i].c] || {}).id); bgmDuck(false); } };
+  const bgmSync = () => {
+    if (mhint && hintId()) { bgmPlay(hintId(), { start: 0, vol: 70, loop: true }); bgmDuck(false); return; } // 음악 힌트: 처음부터 크게, 짧으면 반복
+    if (S.chBgm === false) bgmStop(); else { bgmPlay((CHOSUNG_BGM[pool[i].c] || {}).id); bgmDuck(false); }
+  };
   onCleanup(bgmStop);
   const stopT = () => { if (stopTimer) { stopTimer(); stopTimer = null; } };
   const show = () => { stopT(); revealed = true; markDone(pool[i].w); save(); render(); };
 
   actions = {
-    cat: (c) => { stopT(); cat = c; build(); render(); Party.buzzReset(); },
+    cat: (c) => { stopT(); mhint = false; cat = c; build(); render(); Party.buzzReset(); },
     timer: () => {
       stopT();
       stopTimer = countdown(10, (s) => { const t = $('#tm'); if (t) { t.textContent = s; t.classList.toggle('warn', s <= 3); } if (s <= 3 && s > 0) sfx.tick(); }, () => { stopTimer = null; sfx.boom(); const t = $('#tm'); if (t) t.textContent = '⏰'; });
     },
     more: () => { keep++; sfx.beep(); render(); },
+    mhint: () => { if (!hintId() || mhint || revealed) return; mhint = true; sfx.beep(); render(); toast('🎵 음악 힌트! 이 문제는 1점'); },
     bgm: () => { S.chBgm = S.chBgm === false; save(); render(); toast(S.chBgm ? '🎵 배경음악 ON' : '🔇 배경음악 OFF'); },
     reveal: () => { sfx.fanfare(); show(); },
     win: (t) => { addScore(Number(t), pts()); sfx.ok(); flash(t === '0' ? 'var(--A)' : 'var(--B)'); show(); Party.banner(null); },
-    next: () => { stopT(); i = nextOpen(i + 1); keep = 0; revealed = false; savePos(); render(); Party.buzzReset(); },
+    next: () => { stopT(); i = nextOpen(i + 1); keep = 0; mhint = false; revealed = false; savePos(); render(); Party.buzzReset(); },
     restart: () => {
       if (!confirm(`'${cat}' 카테고리를 처음부터 다시 할까요?\n(이 카테고리에서 푼 문제가 다시 나옵니다)`)) return;
       const words = new Set(pool.map((q) => q.w));
       S.chosungDone[S.set] = (S.chosungDone[S.set] || []).filter((w) => !words.has(w));
-      S.chosungPos[pk()] = 0; stopT(); build(); render(); Party.buzzReset(); toast(`↺ ${cat} 처음부터`);
+      S.chosungPos[pk()] = 0; stopT(); mhint = false; build(); render(); Party.buzzReset(); toast(`↺ ${cat} 처음부터`);
     },
   };
   Party.buzzer(() => { stopT(); bgmDuck(true); }, () => bgmDuck(false)); // 폰 버저: 누가 누르면 10초 타이머를 멈추고 배경음악을 줄임
