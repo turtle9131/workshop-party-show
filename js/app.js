@@ -65,8 +65,28 @@ function renderScore() {
 }
 // ask = false 면 "누가 맞혔나요?"를 묻지 않음 (점수판 화면의 팀 점수 수정 등)
 let remoteClick = false; // 사회자 폰이 버튼을 대신 누르는 중 (누가 맞혔는지는 폰에서 이미 고름)
+// ── ↩️ 점수 되돌리기 기록: 한 번의 동작(버튼 한 번)에서 바뀐 팀·개인 점수를 한 묶음으로 기억 ──
+// 노트북에서 누른 것·사회자 폰에서 누른 것 모두 기록 → 사회자 폰 [↩️ 취소]가 마지막 묶음을 통째로 되돌림 (새로고침해도 유지)
+var undoing, logGroup, onScoreUndo; // onScoreUndo: 지금 화면이 취소에 맞춰 다시 그릴 때 (스피드 퀴즈)
+function logScore(e) {
+  if (undoing || !e.n) return;
+  if (!logGroup) {
+    logGroup = [];
+    const L = S.scoreLog || (S.scoreLog = []); L.push(logGroup); if (L.length > 40) L.shift();
+    setTimeout(() => { logGroup = null; save(); }, 0); // 같은 동작 안의 변화만 한 묶음
+  }
+  logGroup.push(e);
+}
+function undoScore() {
+  const g = (S.scoreLog || []).pop(); logGroup = null;
+  if (!g) return null;
+  undoing = true;
+  try { g.slice().reverse().forEach((e) => { if (e.k === 'team') addScore(e.i, -e.n, false); else addIndiv(e.name, e.t, -e.n); }); } finally { undoing = false; }
+  save();
+  return g.map((e) => `${e.k === 'team' ? S.teams[e.i].name : e.name} ${e.n > 0 ? '−' : '+'}${Math.abs(e.n)}`).join(' · ');
+}
 function addScore(i, n, ask = true) {
-  S.teams[i].score += n; save(); renderScore();
+  S.teams[i].score += n; logScore({ k: 'team', i, n }); save(); renderScore();
   const el = $('#pts' + i); el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 250);
   if (n > 0 && ask && !remoteClick) askWho(i, n);
   pushScores();
@@ -98,8 +118,9 @@ function teamMembers(t) {
 }
 function allPlayers() { return [0, 1].flatMap((t) => teamMembers(t).map((n) => ({ n, t, p: (S.indiv[n] && S.indiv[n].p) || 0 }))); }
 function addIndiv(name, t, n) {
-  const x = S.indiv[name] || (S.indiv[name] = { t, p: 0 });
+  const x = S.indiv[name] || (S.indiv[name] = { t, p: 0 }), before = x.p;
   x.t = t; x.p = Math.max(0, x.p + n);
+  logScore({ k: 'indiv', name, t, n: x.p - before });
   save(); pushScores();
 }
 // ── 화면 아래 개인 점수 띠: 팀이 정해지면 개인 점수, 그 전(사전 게임·드래프트)에는 사전 게임 점수 ──
@@ -1488,6 +1509,9 @@ screens.charades = () => {
       stopTimer = countdown(secs, (s) => { left = s; const t = $('#tm'); if (t) { t.textContent = s; t.classList.toggle('warn', s <= 10); } if (s <= 5 && s > 0) sfx.tick(); }, () => finish(false));
     }, 800);
     onCleanup(() => clearInterval(pre));
+    // 사회자 폰 [↩️ 취소]로 점수가 되돌려지면 마지막 정답 표시도 지움
+    onScoreUndo = () => { for (let k = log.length - 1; k >= 0; k--) if (log[k].ok) { log[k].ok = false; break; } if (running) render(); };
+    onCleanup(() => { onScoreUndo = null; });
     actions = {
       ok: () => { // 정답 즉시 반영: 팀 +1, 🙋 개인 +1
         if (!running || !cur) return;
@@ -1498,7 +1522,7 @@ screens.charades = () => {
       pass: () => { if (!running || !cur) return; log.push({ w: cur.w, lv: cur.lv, ok: false }); sfx.bad(); advance(); },
       undo: () => {
         const l = log[log.length - 1]; if (!running || !l || !l.ok) return;
-        l.ok = false; addScore(team, -1, false); if (who) addIndiv(who, team, -1); toast('↩ 방금 정답을 취소했어요 (팀 −1 · 개인 −1)'); render();
+        const what = undoScore(); onScoreUndo(); toast(`↩ 방금 정답 취소: ${what}`);
       },
       quit: () => go('charades'),
     };
@@ -3290,7 +3314,7 @@ screens.settings = () => {
     },
     resetScore: () => {
       if (!confirm('팀 점수(0:0)와 개인 포인트를 모두 초기화할까요?\n(노래·OST·초성·사진 퀴즈에서 푼 문제 기록도 처음으로 돌아갑니다)')) return;
-      S.teams.forEach((t) => { t.score = 0; }); S.indiv = {}; S.chosungDone = {}; S.chosungPos = {}; S.quizDone = {}; S.quizPos = {};
+      S.teams.forEach((t) => { t.score = 0; }); S.indiv = {}; S.scoreLog = []; S.chosungDone = {}; S.chosungPos = {}; S.quizDone = {}; S.quizPos = {};
       save(); renderScore(); pushScores(); toast('점수 초기화');
     },
   };
@@ -3411,18 +3435,16 @@ screens.awards = () => {
 
 // ── 🎤 사회자 폰(리모컨)에서 온 점수 명령 처리 ──
 // 진행 화면이 점수의 주인이므로, 폰은 명령만 보내고 계산·저장·폰 공유는 여기서 함
-const rlog = []; // [↩️ 방금 것 취소]용 기록
 function onRemote(v) {
   const TN = S.teams[v.team].name;
   if (v.op === 'team') {
     addScore(v.team, v.n, false);
     v.who.forEach((nm) => addIndiv(nm, v.team, v.ip));
-    rlog.push(v);
     if (v.n > 0) { sfx.ok(); flash(v.team ? 'var(--B)' : 'var(--A)'); } else sfx.bad();
     const who = !v.who.length ? '' : v.who.length > 3 ? ` · 팀 전원 +${v.ip}` : ` · ${v.who.join(', ')} +${v.ip}`;
     toast(`🎤 ${TN} ${v.n > 0 ? '+' : ''}${v.n}점${who}`);
   } else if (v.op === 'indiv' && v.who[0]) {
-    addIndiv(v.who[0], v.team, v.n); rlog.push(v); sfx.tick();
+    addIndiv(v.who[0], v.team, v.n); sfx.tick();
     toast(`🎤 ${v.who[0]} ${v.n > 0 ? '+' : ''}${v.n}점`);
   } else if (v.op === 'act') {
     // 진행 화면의 실제 버튼을 대신 누름 → 점수·효과음·비활성 상태가 직접 누를 때와 똑같이 동작
@@ -3437,17 +3459,16 @@ function onRemote(v) {
     who.forEach((nm) => addIndiv(nm, team, ip));
     if (v.a === 'bzOk' && bzGave) { who = [bzGave.name]; ip = bzGave.ip; team = bzGave.team; bzGave = null; } // 버저 정답은 이미 줌 → 취소 기록만
     if (d.some(Boolean) || who.length) {
-      rlog.push({ op: 'delta', d, who, team, ip });
       const got = d.map((x, k) => (x ? `${S.teams[k].name} ${x > 0 ? '+' : ''}${x}점` : '')).filter(Boolean).join(' · ');
       toast(`🎤 ${got}${who.length ? ` · ${who.length > 3 ? '팀 전원' : who.join(', ')} +${ip}` : ''}`);
     }
   } else if (v.op === 'undo') {
-    const x = rlog.pop();
-    if (!x) { toast('🎤 취소할 점수가 없어요'); return; }
-    if (x.op === 'team') { addScore(x.team, -x.n, false); x.who.forEach((nm) => addIndiv(nm, x.team, -x.ip)); }
-    else if (x.op === 'delta') { x.d.forEach((n, k) => { if (n) addScore(k, -n, false); }); x.who.forEach((nm) => addIndiv(nm, x.team, -x.ip)); }
-    else addIndiv(x.who[0], x.team, -x.n);
-    sfx.tick(); toast('🎤 방금 준 점수를 취소했어요');
+    // 사전 게임(개인전 · 드래프트)은 그 화면의 되돌리기를 씀 (드래프트는 팀 배정까지 되돌려야 해서)
+    if (S.pre && !S.roster && (actions.dundo || actions.soloUndo)) { (S.dft ? actions.dundo : actions.soloUndo)(); pushCtl(); return; }
+    const what = undoScore();
+    if (!what) { toast('🎤 취소할 점수가 없어요'); return; }
+    sfx.tick(); toast(`🎤 ↩️ 취소: ${what}`, 3000);
+    if (typeof onScoreUndo === 'function') onScoreUndo();
   }
   if (current === 'scores') go('scores'); // 점수판 화면이면 다시 그림
 }
