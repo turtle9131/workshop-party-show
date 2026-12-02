@@ -379,7 +379,7 @@ const GAMES = [
   { key: 'ost', ic: '🎬', t: 'OST 퀴즈', d: '드라마·영화 맞히기' },
   { key: 'chosung', ic: '🔤', t: '초성 퀴즈', d: 'ㅇㅈㅇ ㄱㅇ?' },
   { key: 'photo', ic: '📸', t: '확대 사진 퀴즈', d: '이 얼굴 누구게?' },
-  { key: 'scene', ic: '📺', t: '다음 장면 맞히기', d: '영상 보고 예측' },
+  { key: 'scene', ic: '📺', t: '다음 장면 맞히기', d: '영상 보고 예측', off: true }, // 이번 워크샵에서는 뺌 (off: 홈·사회자 폰 메뉴에 안 나옴)
   { key: 'charades', ic: '⚡', t: '스피드 퀴즈', d: '말로 설명, 빨리 맞히기' },
   // 이번 워크샵에서는 빼기로 함 (코드는 남아 있어서 아래 줄 주석만 풀면 다시 나옴)
   // { key: 'draw', ic: '🎨', t: '캐치마인드', d: '릴레이 그림 퀴즈' },
@@ -401,7 +401,7 @@ screens.home = () => {
     <div class="screen">
       <div class="hero"><h1>🎉 워크샵 파티 쇼</h1></div>
       <div class="grid">
-        ${GAMES.filter((g) => !g.hide || S.showHidden).map((g) => `<button class="card" data-a="open" data-v="${g.key}"><span class="ic">${g.ic}</span><span class="t">${g.t}</span><span class="d">${g.d}</span></button>`).join('')}
+        ${GAMES.filter((g) => !g.off && (!g.hide || S.showHidden)).map((g) => `<button class="card" data-a="open" data-v="${g.key}"><span class="ic">${g.ic}</span><span class="t">${g.t}</span><span class="d">${g.d}</span></button>`).join('')}
       </div>
       <div class="tools">
         <button class="btn ${ytUnlocked ? 'ok' : 'gold'}" data-a="sound">${ytUnlocked ? '✅ 사운드 준비됨' : '🔊 사운드 준비 (먼저!)'}</button>
@@ -413,7 +413,7 @@ screens.home = () => {
     </div>`;
   // 🎤 사회자 폰에도 홈 메뉴 (누르면 진행 화면의 같은 타일을 대신 누름)
   setCtl({ q: '메뉴를 고르세요', home: true, can: [
-    ...GAMES.filter((g) => !g.hide || S.showHidden).map((g) => ({ a: 'open', v: g.key, l: `${g.ic} ${g.t}` })),
+    ...GAMES.filter((g) => !g.off && (!g.hide || S.showHidden)).map((g) => ({ a: 'open', v: g.key, l: `${g.ic} ${g.t}` })),
     { a: 'scores', l: '🏅 점수판' }, ...(NET.info ? [{ a: 'phones', l: '📱 폰 연결' }] : []),
   ] });
   actions = {
