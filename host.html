@@ -81,7 +81,7 @@
   <div class="rpane" id="pane-rank" hidden><div class="rlist" id="rank"></div></div>
   <div class="rpane" id="pane-scn" hidden><div class="scn" id="scn"></div></div>
   <div id="rtoast"></div>
-  <script src="js/scenario.js?v=7"></script>
+  <script src="js/scenario.js?v=8"></script>
   <script>
     // 🎤 사회자 리모컨: 정답지를 보면서 팀 점수 + 맞힌 사람 개인 포인트를 줍니다.
     // 점수 계산·저장은 노트북 진행 화면이 하고, 이 폰은 명령만 보냅니다 (노트북 서버 전용).
@@ -169,7 +169,7 @@
         <div class="ctop"><span>📺 ${esc(c.title)}</span>${c.q ? `<span class="pill">${esc(c.q)}</span>` : ''}</div>
         ${c.answer ? `<div class="cans ${c.revealed ? 'rev' : ''}"><small>${c.revealed ? '공개됨' : '정답 (사회자만 보여요)'}</small><b>${esc(c.answer)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</div>` : ''}
         ${c.win ? `<div class="cwin">${[0, 1].map((t) => `<button data-win="${t}" style="background:${TEAMC[t]}">${esc(teamName(t))} 정답 +${c.win.pts}</button>`).join('')}</div>` : ''}
-        <div class="cgrid">${c.can.map((b) => `<button class="btn ${b.k === 'big' ? 'primary big' : short(b) ? 'small' : ''}" data-act="${esc(b.a)}" data-v="${esc(b.v)}">${esc(b.l)}</button>`).join('')}</div>
+        <div class="cgrid">${c.can.map((b) => `<button class="btn ${b.k === 'big' ? 'primary big' : short(b) ? 'small' : ''} ${b.k === 'on' ? 'on' : ''}" data-act="${esc(b.a)}" data-v="${esc(b.v)}">${esc(b.l)}</button>`).join('')}</div>
         ${!c.can.length && !c.win ? '<p class="sub" style="text-align:center;color:var(--muted)">이 화면에서는 폰으로 누를 버튼이 없어요.<br>위쪽 +1/+2/+3으로 점수만 줄 수 있어요.</p>' : ''}`;
     }
 

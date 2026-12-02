@@ -1405,7 +1405,9 @@ screens.charades = () => {
       who: (v) => { charTurn[team] = Number(v); setup(); },
       start: () => play(),
     };
-    setCtl({ q: `${S.teams[team].name} 차례 · ${cat}${guesser() ? ` · 🙋 ${guesser()}` : ''}`, can: [
+    setCtl({ q: `${S.teams[team].name} 차례 · ${cat} · ${secs}초${guesser() ? ` · 🙋 ${guesser()}` : ''}`, can: [
+      ...cats.map((c) => ({ a: 'cat', v: c, l: `${c === cat ? '✅ ' : ''}${c}`, k: c === cat ? 'on' : '' })), // 카테고리를 폰에서 골라 시작
+      ...[60, 90, 120].map((s) => ({ a: 'secs', v: String(s), l: `${s}초`, k: s === secs ? 'on' : '' })),
       { a: 'team', v: '0', l: `${S.teams[0].name} 차례` }, { a: 'team', v: '1', l: `${S.teams[1].name} 차례` },
       ...mem().slice(0, 16).map((n, k) => ({ a: 'who', v: String(k), l: `${n === guesser() ? '🙋 ' : ''}${n}` })),
       { a: 'start', l: '▶ 시작!', k: 'big' }] });
