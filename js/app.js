@@ -59,8 +59,7 @@ function renderScore() {
     <div class="team ${cls}">
       <span class="name">${esc(S.teams[i].name)}</span>
       <span class="pts" id="pts${i}">${S.teams[i].score}</span>
-      <span class="pm"><button data-s="${i}:-1">−</button><button data-s="${i}:1">＋</button></span>
-    </div>`;
+    </div>`; // 팀 점수 −/＋는 TV에 안 보이게 뺌 → 🏅 점수판 화면이나 🎤 사회자 폰에서 조정
   $('#scorebar').innerHTML = t(0, 'A') + '<span class="mid"><button class="home-btn" data-home title="홈">🏠</button><button class="home-btn" data-scores title="점수판 · 개인 점수">🏅</button></span>' + t(1, 'B');
 }
 // ask = false 면 "누가 맞혔나요?"를 묻지 않음 (점수판 화면의 팀 점수 수정 등)
