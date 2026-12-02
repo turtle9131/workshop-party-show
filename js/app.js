@@ -755,7 +755,7 @@ screens.teams = () => {
 
   // ── 👑 리더 정하기: 사전 게임에서 이긴 2명을 누름 ──
   function pickLeaders(names) {
-    let L = (S.leaders || []).filter((n) => names.includes(n)).slice(0, 2), first = 'coin';
+    let L = (S.leaders || []).filter((n) => names.includes(n)).slice(0, 2), first = 'a';
     if (S.leaderTeamName === undefined) S.leaderTeamName = true;
     function draw() {
       main.innerHTML = `
@@ -764,12 +764,13 @@ screens.teams = () => {
           <div class="stage-wrap">
             <div class="stage"><div class="ngrid">${names.map((n) => {
               const k = L.indexOf(n);
-              return `<button class="nbtn${k === 0 ? ' tA cur' : k === 1 ? ' tB cur' : ''}" data-a="pick" data-v="${esc(n)}">${k >= 0 ? '👑 ' : ''}${esc(n)}${k >= 0 ? `<small>${k ? 'B' : 'A'}팀 리더</small>` : ''}</button>`;
+              // 리더 표시는 모서리 배지로만 (버튼 크기·글자는 그대로 → 이름이 줄바꿈되지 않게)
+              return `<button class="nbtn lpick${k === 0 ? ' tA lead' : k === 1 ? ' tB lead' : ''}" data-a="pick" data-v="${esc(n)}">${esc(n)}${k >= 0 ? `<span class="lbadge ${k ? 'B' : 'A'}">👑 ${k ? 'B' : 'A'}</span>` : ''}</button>`;
             }).join('')}</div></div>
             <div class="controls">
               <div class="pill" style="text-align:center"><span style="color:var(--A)">A 👑 ${L[0] ? esc(L[0]) : '?'}</span> · <span style="color:var(--B)">B 👑 ${L[1] ? esc(L[1]) : '?'}</span></div>
               <p class="sub" style="margin:0;text-align:center;color:var(--muted)">누가 먼저 뽑을까요?</p>
-              <div class="chips">${[['a', 'A 리더 먼저'], ['b', 'B 리더 먼저'], ['coin', '🪙 동전 던지기']].map(([k, l]) => `<button class="chip ${first === k ? 'on' : ''}" data-a="first" data-v="${k}">${l}</button>`).join('')}</div>
+              <div class="chips">${[['a', 'A 리더 먼저'], ['b', 'B 리더 먼저']].map(([k, l]) => `<button class="chip ${first === k ? 'on' : ''}" data-a="first" data-v="${k}">${l}</button>`).join('')}</div>
               <button class="btn ${S.leaderTeamName ? 'on' : ''}" data-a="rename">🏷 팀 이름을 "리더 이름 + 팀"으로 ${S.leaderTeamName ? 'ON' : 'OFF'}</button>
               <button class="btn big primary" data-a="go" ${L.length < 2 ? 'disabled' : ''}>▶ 드래프트 시작</button>
               <button class="btn" data-a="back">✏️ 명단 수정</button>
@@ -791,17 +792,7 @@ screens.teams = () => {
       go: () => {
         if (L.length < 2) return;
         S.leaders = L.slice(); save();
-        if (first !== 'coin') return draft(names, L, first === 'b' ? 1 : 0);
-        // 🪙 동전 던지기 연출
-        const t = Math.random() < 0.5 ? 0 : 1;
-        main.innerHTML = '<div class="screen"><div class="stage"><div class="medal drumroll" style="font-size:clamp(80px,24vmin,180px)">🪙</div><div class="result-big">동전 던지는 중…</div></div></div>';
-        actions = {};
-        for (let i = 0; i < 12; i++) later(() => sfx.tick(), i * 110);
-        later(() => {
-          sfx.fanfare(); flash(t ? 'var(--B)' : 'var(--A)');
-          main.innerHTML = `<div class="screen"><div class="stage"><div class="result-big pop" style="color:var(--${t ? 'B' : 'A'})">👑 ${esc(L[t])} 리더 먼저!</div></div></div>`;
-          later(() => draft(names, L, t), 1500);
-        }, 1400);
+        draft(names, L, first === 'b' ? 1 : 0);
       },
     };
     draw();
