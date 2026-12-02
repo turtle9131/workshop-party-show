@@ -3311,6 +3311,7 @@ screens.settings = () => {
         <div class="row">
           <button class="btn primary big" data-a="save">저장</button>
           <button class="btn bad" data-a="resetScore">점수 초기화</button>
+          <button class="btn bad" data-a="resetTeam">팀 초기화</button>
         </div>
       </div>
     </div>`;
@@ -3338,6 +3339,16 @@ screens.settings = () => {
       if (!confirm('팀 점수(0:0)와 개인 포인트를 모두 초기화할까요?\n(노래·OST·초성·사진 퀴즈에서 푼 문제 기록도 처음으로 돌아갑니다)')) return;
       S.teams.forEach((t) => { t.score = 0; }); S.indiv = {}; S.scoreLog = []; S.chosungDone = {}; S.chosungPos = {}; S.quizDone = {}; S.quizPos = {};
       save(); renderScore(); pushScores(); toast('점수 초기화');
+    },
+    // 팀 초기화: 팀 구성 · 리더 · 사전 게임(리더 지명) 진행 상태 · 팀 이름을 처음으로. 참가자 명단과 점수는 그대로
+    resetTeam: () => {
+      if (!confirm('팀 구성을 초기화할까요?\n(팀원 · 리더 · 사전 게임 진행 상태 · 팀 이름이 처음으로 돌아갑니다.\n참가자 명단과 점수는 그대로예요. 점수도 지우려면 [점수 초기화]를 따로 누르세요)')) return;
+      S.roster = null; S.leaders = null; S.pre = null; S.dft = null;
+      S.teams[0].name = 'A팀'; S.teams[1].name = 'B팀';
+      charTurn[0] = 0; charTurn[1] = 0;
+      save(); renderScore(); pushScores();
+      if (typeof Party !== 'undefined' && Party.h) Party.open(); // 폰은 팀 없이(개인) 다시 명단에서 고르는 상태로
+      toast('팀 초기화 — 🎲 팀 나누기에서 다시 팀을 정하세요', 3000); go('settings');
     },
   };
 };
