@@ -1389,60 +1389,70 @@ screens.charades = () => {
   }
 
   function play() {
-    let pool = shuffle(CHARADES[cat].filter((w) => !usedWords.has(w)));
-    if (pool.length < 5) { CHARADES[cat].forEach((w) => usedWords.delete(w)); pool = shuffle(CHARADES[cat]); }
-    const log = []; let word = null, left = secs, running = false;
+    // 한 라운드 = 쉬운 문제 5개 → 어려운 문제 5개 (이미 나온 단어는 빼고, 모자라면 그 목록을 다시 섞음)
+    const pick = (src, lv) => {
+      let p = shuffle(src.filter((w) => !usedWords.has(w)));
+      if (p.length < 5) { src.forEach((w) => usedWords.delete(w)); p = shuffle(src); }
+      return p.slice(0, 5).map((w) => ({ w, lv }));
+    };
+    const pool = [...pick(CHARADES[cat], 'easy'), ...pick((typeof CHARADES_HARD !== 'undefined' && CHARADES_HARD[cat]) || CHARADES[cat], 'hard')];
+    const TOTAL = pool.length;
+    const log = []; let cur = null, left = secs, running = false, stopTimer = null, bump = false;
     const who = guesser();
-    const nextWord = () => { word = pool.shift() || null; if (word) usedWords.add(word); };
+    const nextWord = () => { cur = pool.shift() || null; if (cur) usedWords.add(cur.w); };
+    const okCount = () => log.filter((l) => l.ok).length;
+    const indivPts = () => (who && S.indiv[who] ? S.indiv[who].p : 0);
+    const LV = { easy: '⭐ 쉬움', hard: '🔥 어려움' };
+    // 정답 때마다 바로 반영되는 점수판 (🙋 개인 점수 · 팀 점수)
+    const scoreBox = () => `
+      <div class="row" style="justify-content:center;gap:10px">
+        ${who ? `<div class="pill ${bump ? 'pop' : ''}" style="font-size:clamp(16px,2.6vw,26px);padding:8px 16px">🙋 ${esc(who)} <b style="color:var(--gold)">${indivPts()}점</b></div>` : ''}
+        <div class="pill ${bump ? 'pop' : ''}" style="font-size:clamp(16px,2.6vw,26px);padding:8px 16px;border-color:var(--${team ? 'B' : 'A'})">${esc(S.teams[team].name)} <b style="color:var(--${team ? 'B' : 'A'})">${S.teams[team].score}점</b></div>
+      </div>`;
 
     function render() {
-      const ok = log.filter((l) => l.ok).length;
+      const ok = okCount(), n = TOTAL - pool.length; // 지금 몇 번째 문제
       main.innerHTML = `
         <div class="screen">
-          <div class="head"><h2>${esc(mode)}</h2><span class="pill">${esc(S.teams[team].name)}${who ? ` · 🙋 ${esc(who)}` : ''} · ${esc(cat)}</span></div>
+          <div class="head"><h2>⚡ 스피드 퀴즈</h2><span class="pill">${esc(S.teams[team].name)}${who ? ` · 🙋 ${esc(who)}` : ''} · ${esc(cat)}</span></div>
           <div class="stage-wrap">
             <div class="stage">
               <div class="timer ${left <= 10 ? 'warn' : ''}" id="tm">${running ? left : ''}</div>
-              <div class="word pop" id="wd">${running ? esc(word || '제시어 소진!') : ''}</div>
-              <div class="pill">⭕ ${ok}개</div>
+              ${running && cur ? `<div class="pill" style="border-color:${cur.lv === 'hard' ? 'var(--bad)' : 'var(--ok)'}">${LV[cur.lv]} · ${n} / ${TOTAL}</div>` : ''}
+              <div class="word pop" id="wd">${running ? esc(cur ? cur.w : '') : ''}</div>
+              <div class="pill">⭕ ${ok}개 정답</div>
+              ${scoreBox()}
             </div>
             <div class="controls">
               <button class="btn ok big" data-a="ok" style="min-height:30%">⭕ 정답</button>
               <button class="btn bad big" data-a="pass">⏭ 패스</button>
-              <button class="btn" data-a="quit">그만하기</button>
+              <div class="row"><button class="btn" data-a="undo" ${log.length && log[log.length - 1].ok ? '' : 'disabled'}>↩ 방금 정답 취소</button><button class="btn" data-a="quit">그만하기</button></div>
             </div>
           </div>
         </div>`;
-      setCtl({ q: `${S.teams[team].name}${who ? ` · 🙋 ${who}` : ''} · ⭕ ${ok}개`, answer: running ? (word || '제시어 소진') : '', can: [
-        { a: 'ok', l: '⭕ 정답', k: 'big' }, { a: 'pass', l: '⏭ 패스' }, { a: 'quit', l: '그만하기' }] });
+      bump = false;
+      setCtl({ q: `${S.teams[team].name} ${S.teams[team].score}점${who ? ` · 🙋 ${who} ${indivPts()}점` : ''} · ⭕ ${ok}개`, answer: running && cur ? `${cur.w} (${LV[cur.lv]})` : '', can: [
+        { a: 'ok', l: '⭕ 정답', k: 'big' }, { a: 'pass', l: '⏭ 패스' }, { a: 'undo', l: '↩ 정답 취소' }, { a: 'quit', l: '그만하기' }] });
     }
-    function finish() {
-      running = false; sfx.boom(); flash('var(--bad)');
-      const ok = log.filter((l) => l.ok).length;
+    function finish(allDone) {
+      if (!running) return;
+      running = false; if (stopTimer) { stopTimer(); stopTimer = null; }
+      allDone ? (sfx.fanfare(), flash('var(--gold)')) : (sfx.boom(), flash('var(--bad)'));
+      const ok = okCount();
       main.innerHTML = `
         <div class="screen">
-          <div class="head"><h2>⏰ 시간 종료!</h2><span class="pill">${esc(S.teams[team].name)}${who ? ` · 🙋 ${esc(who)}` : ''}</span></div>
+          <div class="head"><h2>${allDone ? `🎉 ${TOTAL}문제 끝!` : '⏰ 시간 종료!'}</h2><span class="pill">${esc(S.teams[team].name)}${who ? ` · 🙋 ${esc(who)}` : ''}</span></div>
           <div class="stage">
-            <div class="answer pop">${ok}개 정답!</div>
-            <div class="results">${log.map((l) => `<span class="${l.ok ? 'o' : 'x'}">${esc(l.w)}</span>`).join('')}</div>
-            <div class="row">
-              <button class="btn big ${team === 0 ? 'A' : 'B'}" data-a="apply">${esc(S.teams[team].name)}에 +${ok}점 반영${who && ok ? ` · 🙋 ${esc(who)} 개인 +${ok}` : ''}</button>
-              <button class="btn" data-a="again">다음 라운드</button>
-            </div>
+            <div class="answer pop">${ok}개 정답! <small style="font-size:.5em">(팀 +${ok}${who ? ` · 개인 +${ok}` : ''} 반영 완료)</small></div>
+            ${scoreBox()}
+            <div class="results">${log.map((l) => `<span class="${l.ok ? 'o' : 'x'}">${l.lv === 'hard' ? '🔥' : ''}${esc(l.w)}</span>`).join('')}</div>
+            <div class="row"><button class="btn big primary" data-a="again">다음 라운드 ▶</button></div>
           </div>
         </div>`;
-      const ctlEnd = (applied) => setCtl({ q: `${S.teams[team].name} · ${ok}개 정답`, can: [
-        ...(applied ? [] : [{ a: 'apply', l: `${S.teams[team].name}에 +${ok}점 반영${who && ok ? ` · 🙋 ${who} +${ok}` : ''}`, k: 'big' }]), { a: 'again', l: '다음 라운드' }] });
-      actions = {
-        apply: (v, el) => { // 팀 +ok, 맞힌 사람(🙋) 개인 +ok (정답 1개당 1점) → "누가 맞혔나요?"는 묻지 않음
-          addScore(team, ok, false); if (who && ok) addIndiv(who, team, ok);
-          sfx.fanfare(); el.disabled = true; el.textContent = '✅ 반영 완료'; ctlEnd(true);
-          if (who && ok) toast(`🙋 ${who} 개인 +${ok}점`);
-        },
-        again: () => { charTurn[team]++; team = 1 - team; setup(); }, // 이번 팀은 다음 사람이 맞힐 차례
-      };
-      ctlEnd(false);
+      setCtl({ q: `${S.teams[team].name} ${S.teams[team].score}점 · ${ok}개 정답${who ? ` · 🙋 ${who} ${indivPts()}점` : ''}`, can: [{ a: 'again', l: '다음 라운드 ▶', k: 'big' }] });
+      actions = { again: () => { charTurn[team]++; team = 1 - team; setup(); } }; // 이번 팀은 다음 사람이 맞힐 차례
     }
+    const advance = () => { nextWord(); if (!cur) finish(true); else render(); };
     // 3-2-1 카운트다운 후 시작
     render();
     let c = 3; $('#wd').textContent = c; sfx.beep();
@@ -1450,12 +1460,21 @@ screens.charades = () => {
       c--;
       if (c > 0) { $('#wd').textContent = c; sfx.beep(); return; }
       clearInterval(pre); sfx.go(); running = true; nextWord(); render();
-      countdown(secs, (s) => { left = s; const t = $('#tm'); if (t) { t.textContent = s; t.classList.toggle('warn', s <= 10); } if (s <= 5 && s > 0) sfx.tick(); }, finish);
+      stopTimer = countdown(secs, (s) => { left = s; const t = $('#tm'); if (t) { t.textContent = s; t.classList.toggle('warn', s <= 10); } if (s <= 5 && s > 0) sfx.tick(); }, () => finish(false));
     }, 800);
     onCleanup(() => clearInterval(pre));
     actions = {
-      ok: () => { if (!running || !word) return; log.push({ w: word, ok: true }); sfx.ok(); nextWord(); render(); },
-      pass: () => { if (!running || !word) return; log.push({ w: word, ok: false }); sfx.bad(); nextWord(); render(); },
+      ok: () => { // 정답 즉시 반영: 팀 +1, 🙋 개인 +1
+        if (!running || !cur) return;
+        log.push({ w: cur.w, lv: cur.lv, ok: true });
+        addScore(team, 1, false); if (who) addIndiv(who, team, 1);
+        sfx.ok(); flash(`var(--${team ? 'B' : 'A'})`); bump = true; advance();
+      },
+      pass: () => { if (!running || !cur) return; log.push({ w: cur.w, lv: cur.lv, ok: false }); sfx.bad(); advance(); },
+      undo: () => {
+        const l = log[log.length - 1]; if (!running || !l || !l.ok) return;
+        l.ok = false; addScore(team, -1, false); if (who) addIndiv(who, team, -1); toast('↩ 방금 정답을 취소했어요 (팀 −1 · 개인 −1)'); render();
+      },
       quit: () => go('charades'),
     };
   }
