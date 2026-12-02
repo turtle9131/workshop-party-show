@@ -3,16 +3,17 @@
 // ── 🎵 1초 노래 퀴즈 ──────────────────────────────────────────
 // id: YouTube 영상 ID (youtube.com/watch?v=여기), start: 재생 시작 초
 // ⚠ start부터 10초(힌트 구간) 안에 제목 가사가 나오는 곡은 넣지 않음 (바로 정답이 들림)
+// ⚠ 콘서트·라이브 음원은 넣지 않음 (함성·편곡이 달라짐). 공식 MV · 음원(Topic) · 가사 영상 사용
 const SONGS = [
   { artist: '김건모', title: '잘못된 만남', year: 1995, id: 'n2AsXQtK8aA', start: 0 },
   { artist: '원더걸스', title: 'Nobody', year: 2008, id: '_GhqtSit0Vk', start: 0 },
   { artist: '소녀시대', title: 'Gee', year: 2009, id: '12OHeq-qYwI', start: 0 },
   { artist: '소녀시대', title: '소원을 말해봐', year: 2009, id: '595byJz-obI', start: 0 },
   { artist: 'BLACKPINK', title: '뚜두뚜두', year: 2018, id: 'IHNzOHi8sJs', start: 0 },
-  { artist: '빅뱅', title: '하루하루', year: 2008, id: '6I4Ygo0dwRs', start: 0 },
+  { artist: '빅뱅', title: '하루하루', year: 2008, id: 'gpF4Z6YRG9c', start: 0 },
   { artist: '동방신기', title: '주문 (MIROTIC)', year: 2008, id: '9r1lvcI-D6k', start: 0 },
   { artist: '카라', title: '미스터', year: 2009, id: 'OJCXioChJ5w', start: 0 },
-  { artist: '2NE1', title: '내가 제일 잘 나가', year: 2011, id: 'n3RH-8T430w', start: 0 },
+  { artist: '2NE1', title: '내가 제일 잘 나가', year: 2011, id: 'j7_lSP8Vc3o', start: 0 },
   { artist: '방탄소년단', title: '봄날', year: 2017, id: 'xEeFrLSkMm8', start: 0 },
   { artist: '샤이니', title: '누난 너무 예뻐', year: 2008, id: 'UyEkTQ0OVXw', start: 0 },
   { artist: '아이유', title: '좋은 날', year: 2010, id: 'V6WWJNpIJN4', start: 0 },
