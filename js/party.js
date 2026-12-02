@@ -188,7 +188,7 @@ const Party = {
 
   // ── 🔔 버저 (노래·OST·초성·사진 퀴즈) ──
   // 화면에 들어갈 때 Party.buzzer(onBuzz). 누가 누르면 퀴즈 화면을 덮는 큰 창에 이름이 뜨고 onBuzz(team)가 불림
-  // 창의 버튼: ⭕ 정답(buzzCorrect: 그 게임의 정답 처리 + 개인 포인트) · ❌ 다음 사람 · ❌ 상대 팀 · 🔁 모두 다시
+  // 창의 버튼: ⭕ 정답(buzzCorrect: 그 게임의 정답 처리 + 개인 포인트) · ❌ 오답(개인전: 그 사람, 팀전: 그 팀이 이 문제 잠김) · 🔁 모두 다시
   buzzer(onBuzz) {
     if (!Party.st) return;
     Party.act('buzz');
@@ -227,17 +227,22 @@ const Party = {
       let pill = document.getElementById('buzzopen');
       if (out) {
         if (!pill) { pill = document.createElement('div'); pill.id = 'buzzopen'; pill.className = 'buzzopen'; document.body.appendChild(pill); }
-        pill.textContent = openAct.exclude.length && S.roster ? `🔔 ${S.teams[1 - openAct.exclude[0]].name} 기회! 버저를 누르세요` : '🔔 다른 사람 기회! 버저를 누르세요';
+        pill.textContent = openAct.exclude.length >= 2 ? '🔒 두 팀 모두 오답 · 이 문제 버저 잠김'
+          : openAct.exclude.length && S.roster ? `🔔 ${S.teams[1 - openAct.exclude[0]].name} 기회! 버저를 누르세요`
+          : '🔔 다른 사람 기회! (틀린 사람은 이 문제 버저 잠김)';
       } else if (pill) pill.remove();
       return;
     }
     const pill = document.getElementById('buzzopen'); if (pill) pill.remove();
     const f = a.first, team = f.team >= 0 && S.roster, rest = a.queue.slice(1);
     const other = team ? 1 - f.team : -1, canTeam = team && !a.exclude.includes(other);
+    // 오답이면 이 문제는 버저 잠금: 개인전은 틀린 사람, 팀전은 틀린 팀 전체
     const tn = (x) => (x.team >= 0 && S.roster ? S.teams[x.team].name : '');
     if (!el) { el = document.createElement('div'); el.id = 'buzzcover'; document.body.appendChild(el); }
     el.className = 'buzzcover ' + (f.team === 1 ? 'B' : f.team === 0 ? 'A' : 'S');
-    const nextL = rest.length ? `❌ 오답 → 다음: ${rest[0].name}` : '❌ 오답 → 다른 사람';
+    const wrongMode = team ? 'team' : 'next';
+    const nextL = team ? (canTeam ? `❌ 오답 → ${S.teams[other].name} 기회` : '❌ 오답 (두 팀 모두 끝)')
+      : rest.length ? `❌ 오답 → 다음: ${rest[0].name}` : '❌ 오답 → 다른 사람';
     el.innerHTML = `<div class="bc-in">
         <div class="bc-bell">🔔</div>
         ${tn(f) ? `<div class="bc-team">${esc(tn(f))}</div>` : ''}
@@ -247,21 +252,19 @@ const Party = {
         <div class="row bc-btns">
           <button class="btn big good" data-a="bzOk">⭕ 정답</button>
           <button class="btn big bad" data-a="bzNext">${esc(nextL)}</button>
-          ${canTeam ? `<button class="btn big ${other ? 'B' : 'A'}" data-a="bzTeam">❌ 오답 → ${esc(S.teams[other].name)} 기회</button>` : ''}
         </div>
         <button class="btn bc-reset" data-a="bzAll">🔁 모두 다시 누르기</button>
       </div>`;
     const acts = {
       bzOk: () => { const g = { ...f }; Party.banner(null); if (typeof buzzCorrect === 'function') buzzCorrect(g); },
-      bzNext: () => { sfx.bad(); flash('var(--bad)'); Party.act('buzzWrong', { mode: 'next' }); },
-      bzTeam: () => { sfx.bad(); flash('var(--bad)'); Party.act('buzzWrong', { mode: 'team' }); },
+      bzNext: () => { sfx.bad(); flash('var(--bad)'); Party.act('buzzWrong', { mode: wrongMode }); },
       bzAll: () => Party.buzzReset([]),
     };
     el.onclick = (e) => { const b = e.target.closest('[data-a]'); if (b && acts[b.dataset.a]) acts[b.dataset.a](); };
     // 🎤 사회자 폰에도 같은 버튼
     if (!Party.ctlSaved) Party.ctlSaved = CTL;
     CTL = { ...Party.ctlSaved, q: `🔔 ${tn(f) ? tn(f) + ' · ' : ''}${f.name}`, revealed: false, win: null,
-      can: [{ a: 'bzOk', l: '⭕ 정답', k: 'big' }, { a: 'bzNext', l: nextL }, ...(canTeam ? [{ a: 'bzTeam', l: `❌ → ${S.teams[other].name} 기회` }] : []), { a: 'bzAll', l: '🔁 모두 다시' }] };
+      can: [{ a: 'bzOk', l: '⭕ 정답', k: 'big' }, { a: 'bzNext', l: nextL }, { a: 'bzAll', l: '🔁 모두 다시' }] };
     pushCtl();
   },
 };
