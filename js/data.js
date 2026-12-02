@@ -150,6 +150,7 @@ const CELEBS = [
   { name: '유재석', file: 'yoo-jae-suk.jpg', fx: 50, fy: 20, eyes: [45.0, 26.0, 58.8, 25.1] },
   { name: '김연아', file: 'yuna-kim.jpg', fx: 50, fy: 12, eyes: [45.6, 20.0, 56.9, 20.0] },
   { name: '조인성', file: 'zo-in-sung.jpg', fx: 45, fy: 18, eyes: [48.1, 32.4, 63.1, 30.9] },
+  { name: '카리나', file: 'karina.jpg', fx: 54, fy: 31, eyes: [47.2, 31.8, 61.3, 30.7] },
 ];
 
 // ── 🎭 몸으로 말해요 / 고요 속의 외침 ─────────────────────────
