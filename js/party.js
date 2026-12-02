@@ -166,7 +166,7 @@ const Party = {
     return true;
   },
   // 팀이 정해지기 전(🎵 사전 게임 · 🎬 OST 드래프트)에는 이름만 골라 개인으로 접속
-  soloList() { return !S.roster && S.pre && Array.isArray(S.players) ? S.players : null; },
+  soloList() { return !S.roster && Array.isArray(S.players) && S.players.length ? S.players : null; }, // 팀 나누기 명단 = 폰에서 고를 이름
   act(op, extra = {}) {
     if (!S.partyHt || !NET.info) return Promise.resolve(null);
     return NET.post('/api/p/act', { ht: S.partyHt, op, ...extra }).catch(() => null);
@@ -294,8 +294,8 @@ function phonesScreen() {
             ${qrBlock(url, '70%')}
           </div>
           <div class="controls">
-            <p class="notice" style="margin:0;text-align:center">${joinHint('자기 이름을 입력하세요')}</p>
-            <p class="sub" style="margin:0;text-align:center;color:var(--muted)">한 번만 하면 행사 내내 써요. 버저를 누르면 TV에 이 이름이 떠요. ${Party.soloList() ? '지금은 👤 개인전이라 이름만 입력합니다.' : S.roster ? '팀 나누기 명단에 있는 이름이면 팀이 자동으로 정해져요.' : '이름을 입력하고 팀을 고릅니다.'} 이름을 누르면 접속을 끊을 수 있어요.</p>
+            <p class="notice" style="margin:0;text-align:center">${joinHint(Party.soloList() || S.roster ? '자기 이름을 고르세요' : '자기 이름을 입력하세요')}</p>
+            <p class="sub" style="margin:0;text-align:center;color:var(--muted)">한 번만 하면 행사 내내 써요. 버저를 누르면 TV에 이 이름이 떠요. ${Party.soloList() ? '🎲 팀 나누기 명단에서 본인 이름을 고릅니다(👤 개인전, 팀은 드래프트 뒤 자동).' : S.roster ? '🎲 팀 나누기 명단에서 본인 이름을 고르면 팀이 자동으로 정해져요.' : '🎲 팀 나누기에 이름을 넣어 두면 폰에서 고르기만 하면 돼요. 지금은 직접 입력합니다.'} 이름을 누르면 접속을 끊을 수 있어요.</p>
             <div class="tboard" id="plist" style="flex:1;min-height:0;overflow:auto">${list()}</div>
             <button class="btn" data-a="remote">🎤 사회자 폰 연결 (정답지 + 점수 주기)</button>
             ${NET.canSwitchIp() ? '<button class="btn" data-a="ip">🌐 다른 주소로 바꾸기</button>' : ''}

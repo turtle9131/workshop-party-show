@@ -655,7 +655,17 @@ screens.teams = () => {
         </div>
       </div>`;
     const ta = $('#names');
-    ta.addEventListener('input', () => { $('#cnt').textContent = parse(ta.value).length + '명'; });
+    let syncT = null;
+    ta.addEventListener('input', () => {
+      const names = parse(ta.value);
+      $('#cnt').textContent = names.length + '명';
+      // 입력하는 대로 명단 저장 → 폰 접속 화면에서 이 이름들을 골라 접속 (드래프트 중에는 정원이 꼬이지 않게 그대로 둠)
+      if (S.dft) return;
+      S.players = names; save();
+      clearTimeout(syncT);
+      syncT = setTimeout(() => { if (typeof Party !== 'undefined' && Party.h) Party.open(); }, 800);
+    });
+    onCleanup(() => clearTimeout(syncT));
     actions = {
       draw: () => {
         const names = parse(ta.value);
