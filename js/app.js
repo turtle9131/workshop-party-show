@@ -411,6 +411,11 @@ screens.home = () => {
         <button class="btn" data-a="settings">⚙️ 설정</button>
       </div>
     </div>`;
+  // 🎤 사회자 폰에도 홈 메뉴 (누르면 진행 화면의 같은 타일을 대신 누름)
+  setCtl({ q: '메뉴를 고르세요', home: true, can: [
+    ...GAMES.filter((g) => !g.hide || S.showHidden).map((g) => ({ a: 'open', v: g.key, l: `${g.ic} ${g.t}` })),
+    { a: 'scores', l: '🏅 점수판' }, ...(NET.info ? [{ a: 'phones', l: '📱 폰 연결' }] : []),
+  ] });
   actions = {
     open: (k) => go(k),
     sound: () => go('sound'),
@@ -3436,6 +3441,8 @@ function onRemote(v) {
   } else if (v.op === 'indiv' && v.who[0]) {
     addIndiv(v.who[0], v.team, v.n); sfx.tick();
     toast(`🎤 ${v.who[0]} ${v.n > 0 ? '+' : ''}${v.n}점`);
+  } else if (v.op === 'act' && v.a === 'goHome') { // 🎤 사회자 폰의 🏠 홈 버튼
+    if (current !== 'home') { go('home'); sfx.tick(); toast('🎤 홈으로 이동했어요'); }
   } else if (v.op === 'act') {
     // 진행 화면의 실제 버튼을 대신 누름 → 점수·효과음·비활성 상태가 직접 누를 때와 똑같이 동작
     const sel = `[data-a="${CSS.escape(v.a)}"]` + (v.v ? `[data-v="${CSS.escape(v.v)}"]` : '');

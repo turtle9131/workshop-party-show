@@ -167,6 +167,7 @@
       const short = (b) => /^\d+초$/.test(b.l); // 1초·3초 같은 짧은 버튼은 한 칸
       el.innerHTML = `
         <div class="ctop"><span>📺 ${esc(c.title)}</span>${c.q ? `<span class="pill">${esc(c.q)}</span>` : ''}</div>
+        ${c.home ? '' : '<button class="btn" data-act="goHome" data-confirm="1" style="min-height:40px">🏠 홈으로 (게임 메뉴)</button>'}
         ${c.answer ? `<div class="cans ${c.revealed ? 'rev' : ''}"><small>${c.revealed ? '공개됨' : '정답 (사회자만 보여요)'}</small><b>${esc(c.answer)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</div>` : ''}
         ${c.win ? `<div class="cwin">${[0, 1].map((t) => `<button data-win="${t}" style="background:${TEAMC[t]}">${esc(teamName(t))} 정답 +${c.win.pts}</button>`).join('')}</div>` : ''}
         <div class="cgrid">${c.can.map((b) => `<button class="btn ${b.k === 'big' ? 'primary big' : short(b) ? 'small' : ''} ${b.k === 'on' ? 'on' : ''}" data-act="${esc(b.a)}" data-v="${esc(b.v)}">${esc(b.l)}</button>`).join('')}</div>
@@ -219,7 +220,10 @@
       }
       if (b.dataset.scn !== undefined) { scnAt = Math.max(0, Math.min(SCENARIO.length - 1, Number(b.dataset.scn))); ls.set('host-scn', scnAt); renderScn(); $('#pane-scn').scrollTop = 0; return; }
       if (!st) return;
-      if (b.dataset.act !== undefined) { await send({ op: 'act', a: b.dataset.act, v: b.dataset.v }); return; }
+      if (b.dataset.act !== undefined) {
+        if (b.dataset.confirm && !confirm('진행 화면을 홈(게임 메뉴)으로 보낼까요?')) return;
+        await send({ op: 'act', a: b.dataset.act, v: b.dataset.v }); return;
+      }
       if (b.dataset.win !== undefined) {
         const t = Number(b.dataset.win), pts = st.ctl && st.ctl.win ? st.ctl.win.pts : 1;
         return pick(t, pts, (who, ipv) => send({ op: 'act', a: 'win', v: String(t), team: t, who, ip: ipv }), '정답만 (개인 포인트 없이)');
