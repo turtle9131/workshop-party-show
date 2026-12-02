@@ -1372,15 +1372,19 @@ screens.charades = () => {
             <div class="answer pop">${ok}개 정답!</div>
             <div class="results">${log.map((l) => `<span class="${l.ok ? 'o' : 'x'}">${esc(l.w)}</span>`).join('')}</div>
             <div class="row">
-              <button class="btn big ${team === 0 ? 'A' : 'B'}" data-a="apply">${esc(S.teams[team].name)}에 +${ok}점 반영</button>
+              <button class="btn big ${team === 0 ? 'A' : 'B'}" data-a="apply">${esc(S.teams[team].name)}에 +${ok}점 반영${who && ok ? ` · 🙋 ${esc(who)} 개인 +${ok}` : ''}</button>
               <button class="btn" data-a="again">다음 라운드</button>
             </div>
           </div>
         </div>`;
       const ctlEnd = (applied) => setCtl({ q: `${S.teams[team].name} · ${ok}개 정답`, can: [
-        ...(applied ? [] : [{ a: 'apply', l: `${S.teams[team].name}에 +${ok}점 반영`, k: 'big' }]), { a: 'again', l: '다음 라운드' }] });
+        ...(applied ? [] : [{ a: 'apply', l: `${S.teams[team].name}에 +${ok}점 반영${who && ok ? ` · 🙋 ${who} +${ok}` : ''}`, k: 'big' }]), { a: 'again', l: '다음 라운드' }] });
       actions = {
-        apply: (v, el) => { addScore(team, ok); sfx.fanfare(); el.disabled = true; el.textContent = '✅ 반영 완료'; ctlEnd(true); },
+        apply: (v, el) => { // 팀 +ok, 맞힌 사람(🙋) 개인 +ok (정답 1개당 1점) → "누가 맞혔나요?"는 묻지 않음
+          addScore(team, ok, false); if (who && ok) addIndiv(who, team, ok);
+          sfx.fanfare(); el.disabled = true; el.textContent = '✅ 반영 완료'; ctlEnd(true);
+          if (who && ok) toast(`🙋 ${who} 개인 +${ok}점`);
+        },
         again: () => { charTurn[team]++; team = 1 - team; setup(); }, // 이번 팀은 다음 사람이 맞힐 차례
       };
       ctlEnd(false);
