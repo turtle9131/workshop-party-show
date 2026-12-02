@@ -694,7 +694,7 @@ screens.music = (kind = 'music') => {
 screens.ost = () => screens.music('ost');
 
 // ── 🎲 팀 나누기 ──
-screens.teams = () => {
+screens.teams = (start) => { // start === 'leaders': 리더 발표 뒤 바로 팀원 지명
   const parse = (txt) => [...new Set(txt.split(/[\n,]/).map((s) => s.trim()).filter(Boolean))];
   const tms = [];
   const later = (fn, ms) => { tms.push(setTimeout(fn, ms)); };
@@ -712,8 +712,8 @@ screens.teams = () => {
           <div class="controls">
             <div class="pill" id="cnt" style="text-align:center">${players.length}명</div>
             ${S.pre ? `<button class="btn big primary" data-a="resume">▶ ${S.dft ? '🎬 OST 드래프트' : '🎵 사전 게임'} 이어서</button>` : ''}
-            <button class="btn big gold" data-a="pre">🎵 사전 게임 → OST 드래프트</button>
-            <p class="sub" style="margin:0;text-align:center;color:var(--muted)">노래 퀴즈 개인전 1·2등이 리더,<br>OST 퀴즈를 맞힐 때마다 한 명씩 데려가요</p>
+            <button class="btn big gold" data-a="pre">🎵 사전 게임 → 👑 리더 · 팀원 지명</button>
+            <p class="sub" style="margin:0;text-align:center;color:var(--muted)">노래 퀴즈 개인전 1·2등이 리더,<br>리더가 번갈아 팀원을 한 명씩 지명해요</p>
             <button class="btn" data-a="leaders">👑 리더 직접 정하고 번갈아 뽑기</button>
             <button class="btn primary" data-a="draw">🎲 무작위로 나누기</button>
             ${S.roster ? '<button class="btn" data-a="last">📋 지난 결과 보기</button>' : ''}
@@ -777,11 +777,14 @@ screens.teams = () => {
               <p class="sub" style="margin:0;text-align:center;color:var(--muted)">누가 먼저 뽑을까요?</p>
               <div class="chips">${[['a', 'A 리더 먼저'], ['b', 'B 리더 먼저']].map(([k, l]) => `<button class="chip ${first === k ? 'on' : ''}" data-a="first" data-v="${k}">${l}</button>`).join('')}</div>
               <button class="btn ${S.leaderTeamName ? 'on' : ''}" data-a="rename">🏷 팀 이름을 "리더 이름 + 팀"으로 ${S.leaderTeamName ? 'ON' : 'OFF'}</button>
-              <button class="btn big primary" data-a="go" ${L.length < 2 ? 'disabled' : ''}>▶ 드래프트 시작</button>
+              <button class="btn big primary" data-a="go" ${L.length < 2 ? 'disabled' : ''}>▶ 팀원 지명 시작</button>
               <button class="btn" data-a="back">✏️ 명단 수정</button>
             </div>
           </div>
         </div>`;
+      setCtl({ q: `👑 A ${L[0] || '?'} · B ${L[1] || '?'}`, can: [
+        { a: 'first', v: 'a', l: 'A 리더 먼저', k: first === 'a' ? 'on' : '' }, { a: 'first', v: 'b', l: 'B 리더 먼저', k: first === 'b' ? 'on' : '' },
+        ...(L.length === 2 ? [{ a: 'go', l: '▶ 팀원 지명 시작', k: 'big' }] : [])] });
     }
     actions = {
       pick: (v) => {
@@ -824,6 +827,9 @@ screens.teams = () => {
         <p class="notice" style="margin:0;text-align:center">${esc(L[turn])} 리더 차례! 뽑을 사람을 누르세요 <small style="color:var(--muted)">(남은 ${rest.length}명)</small></p>
         <div class="ngrid">${rest.map((n) => `<button class="nbtn" data-a="take" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>
         <div class="row"><button class="btn" data-a="undo" ${picks.length ? '' : 'disabled'}>↩️ 취소</button><button class="btn" data-a="restart">✏️ 리더 다시 정하기</button></div>`;
+      setCtl({ q: `👑 ${L[turn]} 리더 차례 · 남은 ${rest.length}명`, can: [
+        // 사회자 폰에서도 리더가 지명한 사람을 눌러 배정
+        ...rest.map((n) => ({ a: 'take', v: n, l: n })), ...(picks.length ? [{ a: 'undo', l: '↩️ 지명 취소' }] : [])] });
       actions = {
         take: (v) => { teams[turn].push(v); picks.push({ n: v, t: turn }); sfx.ok(); flash(turn ? 'var(--B)' : 'var(--A)'); const t = turn; turn = 1 - turn; draw({ n: v, t }); },
         undo: () => {
@@ -895,7 +901,17 @@ screens.teams = () => {
 
   function result(teams, fromSaved) {
     if (!fromSaved) {
-      S.roster = teams; save(); sfx.fanfare(); pushScores();
+      S.roster = teams;
+      // 사전 게임(노래 퀴즈 개인전) 점수를 개인 점수로 옮기고 팀전 시작
+      if (S.pre) {
+        Object.entries(S.pre.pts || {}).forEach(([nm, p]) => {
+          const k = teams[0].includes(nm) ? 0 : teams[1].includes(nm) ? 1 : -1;
+          if (k < 0 || !p) return;
+          const x = S.indiv[nm] || (S.indiv[nm] = { t: k, p: 0 }); x.t = k; x.p += p;
+        });
+        S.pre = null; S.dft = null;
+      }
+      save(); sfx.fanfare(); pushScores();
       if (typeof Party !== 'undefined' && Party.h) Party.open(); // 폰 연결 명단·팀 이름 갱신
     }
     main.innerHTML = `<div class="screen">${board(teams, '⚔️ VS ⚔️')}</div>`;
@@ -903,6 +919,7 @@ screens.teams = () => {
       <button class="btn big primary" data-a="home">✅ 이대로 시작!</button>
       <button class="btn" data-a="again">🔁 다시 뽑기</button>
       <button class="btn" data-a="edit">✏️ 명단 수정</button>`;
+    setCtl({ q: '⚔️ 팀 완성!', can: [{ a: 'home', l: '✅ 이대로 시작! (홈으로)', k: 'big' }] });
     actions = {
       home: () => go('home'),
       again: () => { const names = S.players || [...teams[0], ...teams[1]]; if (S.leaders) pickLeaders(names); else draw(names); },
@@ -910,7 +927,7 @@ screens.teams = () => {
     };
   }
 
-  setup();
+  if (start === 'leaders' && (S.players || []).length >= 2) pickLeaders(S.players); else setup();
 };
 
 
@@ -936,14 +953,14 @@ screens.preResult = () => {
           <div class="controls">
             ${shown ? `
               <div class="pill" style="text-align:center"><span style="color:var(--A)">A 👑 ${esc(L[0] || '?')}</span> · <span style="color:var(--B)">B 👑 ${esc(L[1] || '?')}</span></div>
-              <p class="sub" style="margin:0;text-align:center;color:var(--muted)">이제 🎬 OST 퀴즈를 하면서<br>맞힌 쪽이 한 명씩 데려갑니다</p>
-              <button class="btn big primary" data-a="go" ${L.length < 2 ? 'disabled' : ''}>▶ OST 드래프트 시작</button>`
+              <p class="sub" style="margin:0;text-align:center;color:var(--muted)">이제 두 리더가 번갈아 팀원을 한 명씩 지명하고<br>사회자가 이름을 눌러 팀에 배정합니다</p>
+              <button class="btn big primary" data-a="go" ${L.length < 2 ? 'disabled' : ''}>▶ 팀원 지명 시작</button>`
             : '<button class="btn big gold" data-a="drum">🥁 리더 발표</button>'}
             <button class="btn" data-a="back">↩️ 노래 퀴즈로 돌아가기</button>
           </div>
         </div>
       </div>`;
-    setCtl({ q: '👑 리더 발표', answer: shown ? `${L[0] || '?'} · ${L[1] || '?'}` : '', can: shown ? (L.length === 2 ? [{ a: 'go', l: '▶ OST 드래프트 시작', k: 'big' }] : []) : [{ a: 'drum', l: '🥁 리더 발표', k: 'big' }] });
+    setCtl({ q: '👑 리더 발표', answer: shown ? `${L[0] || '?'} · ${L[1] || '?'}` : '', can: shown ? (L.length === 2 ? [{ a: 'go', l: '▶ 팀원 지명 시작', k: 'big' }] : []) : [{ a: 'drum', l: '🥁 리더 발표', k: 'big' }] });
   }
   actions = {
     drum: () => {
@@ -961,7 +978,8 @@ screens.preResult = () => {
         else { toast('리더는 2명이에요. 바꾸려면 리더를 한 번 더 눌러 빼 주세요'); return; }
         sfx.tick(); draw();
       },
-      go: () => { if (L.length < 2) return; dftStart(L); sfx.fanfare(); go('ost'); toast(`🎬 OST 드래프트 시작! 맞히면 한 명씩 데려갑니다`, 3000); },
+      // 리더가 번갈아 지명 → 사회자가 배정 (🎲 팀 나누기의 리더 드래프트 화면, 두 리더는 이미 선택된 상태)
+      go: () => { if (L.length < 2) return; S.leaders = L.slice(); S.dft = null; save(); sfx.fanfare(); go('teams', 'leaders'); },
       back: () => go('music'),
     };
   }
