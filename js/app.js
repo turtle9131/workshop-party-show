@@ -3149,11 +3149,8 @@ screens.settings = () => {
         <div class="row" style="justify-content:flex-start">
           <button class="btn ${S.showHidden ? 'on' : ''}" data-a="hidden">🕵️ 마피아 · 🤥 라이어 홈에 보이기: <b>${S.showHidden ? 'ON' : 'OFF'}</b></button>
         </div>
-        <label>벌칙 룰렛 항목 (한 줄에 하나)</label>
-        <textarea id="pen">${esc(S.penalties.join('\n'))}</textarea>
         <div class="row">
           <button class="btn primary big" data-a="save">저장</button>
-          <button class="btn" data-a="resetPen">벌칙 기본값</button>
           <button class="btn bad" data-a="resetScore">점수 초기화</button>
         </div>
       </div>
@@ -3162,14 +3159,12 @@ screens.settings = () => {
     save: () => {
       S.teams[0].name = $('#n0').value.trim() || 'A팀';
       S.teams[1].name = $('#n1').value.trim() || 'B팀';
-      S.penalties = $('#pen').value.split('\n').map((s) => s.trim()).filter(Boolean);
       S.set = Math.max(1, parseInt($('#set').value, 10) || 1);
       const ssid = $('#ssid').value.trim();
       S.wifi = ssid ? { ssid, pass: $('#wpass').value } : null;
       document.querySelector('a[href^="answers.html"]').href = 'answers.html?set=' + S.set;
       save(); renderScore(); pushScores(); sfx.ok(); toast('저장했어요');
     },
-    resetPen: () => { $('#pen').value = DEFAULT_PENALTIES.join('\n'); },
     hidden: (v, el) => { // 누르면 바로 저장 (다른 입력칸은 그대로)
       S.showHidden = !S.showHidden; save(); sfx.ok();
       el.classList.toggle('on', S.showHidden); el.querySelector('b').textContent = S.showHidden ? 'ON' : 'OFF';
