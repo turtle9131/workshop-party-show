@@ -337,7 +337,7 @@ const GAMES = [
   { key: 'chosung', ic: '🔤', t: '초성 퀴즈', d: 'ㅇㅈㅇ ㄱㅇ?' },
   { key: 'photo', ic: '📸', t: '확대 사진 퀴즈', d: '이 얼굴 누구게?' },
   { key: 'scene', ic: '📺', t: '다음 장면 맞히기', d: '영상 보고 예측' },
-  { key: 'charades', ic: '🎭', t: '몸으로 말해요', d: '고요 속의 외침' },
+  { key: 'charades', ic: '⚡', t: '스피드 퀴즈', d: '말로 설명, 빨리 맞히기' },
   // 이번 워크샵에서는 빼기로 함 (코드는 남아 있어서 아래 줄 주석만 풀면 다시 나옴)
   // { key: 'draw', ic: '🎨', t: '캐치마인드', d: '릴레이 그림 퀴즈' },
   // { key: 'bomb', ic: '💣', t: '폭탄 돌리기', d: '터지면 벌칙!' },
@@ -1342,25 +1342,25 @@ screens.sceneEdit = () => {
   render();
 };
 
-// ── 🎭 몸으로 말해요 ──
+// ── ⚡ 스피드 퀴즈 (예전 몸으로 말해요 화면: 1명이 맞히고 팀원이 말로 설명) ──
 const usedWords = new Set();
 const charTurn = [0, 0]; // 팀별로 맞히는 사람 차례 (라운드마다 다음 사람)
 screens.charades = () => {
   const cats = Object.keys(CHARADES);
-  const MODES = ['몸으로 말해요', '고요 속의 외침', '말로 설명 (스피드 퀴즈)'];
+  const MODES = ['스피드 퀴즈']; // 이번 워크샵은 스피드 퀴즈만 (몸으로 말해요 · 고요 속의 외침은 뺌)
   let cat = cats[0], mode = MODES[0], team = 0, secs = 90;
-  const RULE = { '몸으로 말해요': '말·소리 없이 몸으로만', '고요 속의 외침': '🎧 헤드폰 쓴 사람에게 입 모양으로', '말로 설명 (스피드 퀴즈)': '제시어 단어는 말하면 안 돼요' };
+  const RULE = { '스피드 퀴즈': '말로 설명! 제시어 단어(일부라도)·영어 번역은 금지', '몸으로 말해요': '말·소리 없이 몸으로만', '고요 속의 외침': '🎧 헤드폰 쓴 사람에게 입 모양으로', '말로 설명 (스피드 퀴즈)': '제시어 단어는 말하면 안 돼요' };
   const mem = () => teamMembers(team);
   const guesser = () => { const m = mem(); return m.length ? m[charTurn[team] % m.length] : ''; };
 
   function setup() {
     main.innerHTML = `
       <div class="screen">
-        <div class="head"><h2>🎭 몸으로 말해요</h2><span class="sub">라운드 준비</span></div>
+        <div class="head"><h2>⚡ 스피드 퀴즈</h2><span class="sub">라운드 준비</span></div>
         <div class="stage-wrap">
           <div class="stage" style="gap:12px;overflow:auto">
             <div class="chips">${cats.map((c) => `<button class="chip ${c === cat ? 'on' : ''}" data-a="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-            <div class="chips">${MODES.map((m) => `<button class="chip ${m === mode ? 'on' : ''}" data-a="mode" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+            ${MODES.length < 2 ? '' : `<div class="chips">${MODES.map((m) => `<button class="chip ${m === mode ? 'on' : ''}" data-a="mode" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>`}
             <div class="chips">
               ${[60, 90, 120].map((s) => `<button class="chip ${s === secs ? 'on' : ''}" data-a="secs" data-v="${s}">${s}초</button>`).join('')}
             </div>
