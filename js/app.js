@@ -274,7 +274,7 @@ function cueSong(song) {
 }
 function playClip(song, sec, onProgress) {
   if (!ytReady) { toast('YouTube 로딩 중이에요. 인터넷 연결을 확인해 주세요'); return; }
-  stopClip();
+  stopClip(); bgm.id = null; yt.setVolume(100); // 배경음악 뒤에도 퀴즈 노래는 원래 크기로
   const start = song.start || 0;
   if (ytCurrent !== song.id) { yt.loadVideoById({ videoId: song.id, startSeconds: start }); ytCurrent = song.id; }
   else { yt.seekTo(start, true); yt.playVideo(); }
@@ -293,6 +293,25 @@ function playClip(song, sec, onProgress) {
 function stopClip() {
   if (clipPoll) { clearInterval(clipPoll); clipPoll = null; }
   if (ytReady && yt.getPlayerState && yt.getPlayerState() === YT.PlayerState.PLAYING) yt.pauseVideo();
+}
+
+// 🎵 배경음악 (초성 퀴즈): 같은 YouTube 플레이어로 작게 틀어 둠. 버저가 울리면 더 작게
+const bgm = { id: null, vol: 22, duck: 6 };
+function bgmPlay(id) {
+  if (!ytReady || !id) return;
+  const st = yt.getPlayerState ? yt.getPlayerState() : -1, P = YT.PlayerState;
+  if (bgm.id === id && ytCurrent === id && (st === P.PLAYING || st === P.BUFFERING)) return; // 이미 재생(불러오는) 중
+  if (clipPoll) { clearInterval(clipPoll); clipPoll = null; }
+  yt.setVolume(bgm.vol);
+  if (bgm.id === id && ytCurrent === id && st === P.PAUSED) yt.playVideo();
+  else yt.loadVideoById({ videoId: id, startSeconds: Math.floor(Math.random() * 1800) }); // 처음 30분 중 아무 데서나
+  bgm.id = id; ytCurrent = id;
+}
+function bgmDuck(on) { if (bgm.id && ytReady) yt.setVolume(on ? bgm.duck : bgm.vol); }
+function bgmStop() {
+  if (!bgm.id) return;
+  if (ytReady) { if (yt.getPlayerState && yt.getPlayerState() === YT.PlayerState.PLAYING) yt.pauseVideo(); yt.setVolume(100); }
+  bgm.id = null;
 }
 
 // 초성 힌트: 한글은 초성, 영문은 첫 글자만 남기고 밑줄. keep: 앞에서부터 그대로 보여줄 한글 글자 수
@@ -963,7 +982,10 @@ screens.chosung = () => {
               <button class="btn B" data-a="win" data-v="1" ${revealed ? 'disabled' : ''}>${esc(S.teams[1].name)} +${pts()}</button>
             </div>
             <div class="row"><button class="btn big" data-a="next">다음 ▶</button></div>
-            <button class="btn" data-a="restart" style="font-size:13px;padding:6px">↺ 이 카테고리 처음부터</button>
+            <div class="row" style="gap:6px">
+              <button class="btn" data-a="bgm" style="font-size:13px;padding:6px">🎵 배경음악 ${S.chBgm === false ? 'OFF' : 'ON · ' + esc((CHOSUNG_BGM[q.c] || {}).mood || '')}</button>
+              <button class="btn" data-a="restart" style="font-size:13px;padding:6px">↺ 이 카테고리 처음부터</button>
+            </div>
           </div>
         </div>
       </div>`;
@@ -974,9 +996,14 @@ screens.chosung = () => {
         { a: 'timer', l: '⏱ 10초' },
         ...(!revealed && keep < maxKeep ? [{ a: 'more', l: '💡 한 글자 공개' }] : []),
         { a: 'reveal', l: '👀 정답 공개' }, { a: 'next', l: '다음 ▶', k: 'big' },
+        { a: 'bgm', l: `🎵 배경음악 ${S.chBgm === false ? 'OFF' : 'ON'}` },
       ],
     });
+    bgmSync();
   }
+  // 문제의 카테고리에 맞는 배경음악 (같은 카테고리면 이어서 재생)
+  const bgmSync = () => { if (S.chBgm === false) bgmStop(); else { bgmPlay((CHOSUNG_BGM[pool[i].c] || {}).id); bgmDuck(false); } };
+  onCleanup(bgmStop);
   const stopT = () => { if (stopTimer) { stopTimer(); stopTimer = null; } };
   const show = () => { stopT(); revealed = true; markDone(pool[i].w); save(); render(); };
 
@@ -987,6 +1014,7 @@ screens.chosung = () => {
       stopTimer = countdown(10, (s) => { const t = $('#tm'); if (t) { t.textContent = s; t.classList.toggle('warn', s <= 3); } if (s <= 3 && s > 0) sfx.tick(); }, () => { stopTimer = null; sfx.boom(); const t = $('#tm'); if (t) t.textContent = '⏰'; });
     },
     more: () => { keep++; sfx.beep(); render(); },
+    bgm: () => { S.chBgm = S.chBgm === false; save(); render(); toast(S.chBgm ? '🎵 배경음악 ON' : '🔇 배경음악 OFF'); },
     reveal: () => { sfx.fanfare(); show(); },
     win: (t) => { addScore(Number(t), pts()); sfx.ok(); flash(t === '0' ? 'var(--A)' : 'var(--B)'); show(); Party.banner(null); },
     next: () => { stopT(); i = nextOpen(i + 1); keep = 0; revealed = false; savePos(); render(); Party.buzzReset(); },
@@ -997,7 +1025,7 @@ screens.chosung = () => {
       S.chosungPos[pk()] = 0; stopT(); build(); render(); Party.buzzReset(); toast(`↺ ${cat} 처음부터`);
     },
   };
-  Party.buzzer(() => stopT()); // 폰 버저: 누가 누르면 10초 타이머를 멈춤
+  Party.buzzer(() => { stopT(); bgmDuck(true); }, () => bgmDuck(false)); // 폰 버저: 누가 누르면 10초 타이머를 멈추고 배경음악을 줄임
   build(); render();
 };
 

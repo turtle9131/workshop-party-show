@@ -189,7 +189,7 @@ const Party = {
   // ── 🔔 버저 (노래·OST·초성·사진 퀴즈) ──
   // 화면에 들어갈 때 Party.buzzer(onBuzz). 누가 누르면 퀴즈 화면을 덮는 큰 창에 이름이 뜨고 onBuzz(team)가 불림
   // 창의 버튼: ⭕ 정답(buzzCorrect: 그 게임의 정답 처리 + 개인 포인트) · ❌ 오답(개인전: 그 사람, 팀전: 그 팀이 이 문제 잠김) · 🔁 모두 다시
-  buzzer(onBuzz) {
+  buzzer(onBuzz, onClear) { // onClear: 답하는 사람이 없어짐(정답·오답 처리 뒤)
     if (!Party.st) return;
     Party.act('buzz');
     let shown = '';
@@ -201,7 +201,7 @@ const Party = {
       const prev = shown ? JSON.parse(shown) : [], prevFirst = prev[0] || null;
       shown = key;
       if (a.wrong && a.wrong.n !== prev[4] && !a.done) Party.wrongFlash(a.wrong); // ❌ 오답! → 다음 기회 크게
-      if (a.done) Party.cover(null);
+      if (a.done) { Party.cover(null); if (onClear) onClear(); }
       else if (f) {
         if (f.id !== prevFirst) { // 새로 답할 사람
           Party.lastBuzz = { name: f.name, team: f.team, at: Date.now() }; // "누가 맞혔나요?"에서 맨 앞에 표시
@@ -209,7 +209,7 @@ const Party = {
           if (onBuzz) onBuzz(f.team);
         }
         Party.cover(a);
-      } else Party.cover(null, a);
+      } else { Party.cover(null, a); if (onClear) onClear(); }
     });
     onCleanup(() => { off(); Party.cover(null); Party.act('idle'); });
   },
