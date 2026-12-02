@@ -328,7 +328,7 @@ const GAMES = [
   { key: 'liar', ic: '🤥', t: '라이어 게임', d: '거짓말쟁이를 찾아라', hide: true },
   // { key: 'tables', ic: '🏓', t: '탁구·당구', d: '2부 대항전' },
   { key: 'gift', ic: '🎁', t: '상품 뽑기', d: '패배팀 랜덤 선물' },
-  { key: 'roulette', ic: '🎰', t: '벌칙 룰렛', d: '운명의 룰렛' },
+  // { key: 'roulette', ic: '🎰', t: '벌칙 룰렛', d: '운명의 룰렛' }, // 이번 워크샵은 벌칙 없음
 ];
 
 const screens = {};
@@ -1813,7 +1813,6 @@ screens.gift = () => {
               <p class="notice" style="margin:0;text-align:center">🏆 우승팀: ${esc(PRIZE_INFO.win)}<br>👑 팀 리더: ${esc(PRIZE_INFO.leader)}<br>🥇 MVP (개인 점수 1위): ${esc(PRIZE_INFO.mvp)}</p>
               <button class="btn big gold" data-a="start" ${mem.length ? '' : 'disabled'}>🎁 상자 섞고 시작!</button>
               ${G && G.phase !== 'done' ? '<button class="btn" data-a="resume">▶ 진행 중이던 뽑기 이어서</button>' : ''}
-              <button class="btn" data-a="roulette">🎰 벌칙 룰렛</button>
             </div>
           </div>
         </div>`;
@@ -3110,7 +3109,6 @@ screens.liar = () => {
           <div class="pill">${score()}</div>
           <div class="row">
             <button class="btn big primary" data-a="next">▶ 다음 라운드</button>
-            <button class="btn gold" data-a="roulette">🎰 벌칙 룰렛</button>
           </div>
         </div>
       </div>`;
@@ -3231,14 +3229,14 @@ screens.scores = () => {
   draw();
 };
 
-// ── 🏆 시상식: 팀 우승 → 개인 3위 → 2위 → 1위(MVP) 순서로 두구두구 공개 ──
+// ── 🏆 시상식: 팀 우승 → 팀 리더 상 → MVP(개인 점수 1위) 순서로 두구두구 공개 (개인 2·3위는 상품이 없어서 발표 안 함) ──
 screens.awards = () => {
   const [a, b] = S.teams.map((t) => t.score);
   const win = a === b ? null : a > b ? 0 : 1;
   // 개인: 포인트가 같으면 공동 수상 (1위 그룹, 2위 그룹, 3위 그룹)
   const groups = [];
   ranked().filter((x) => x.p > 0).forEach((x) => { const g = groups[groups.length - 1]; if (g && g.p === x.p) g.list.push(x); else groups.push({ p: x.p, list: [x] }); });
-  const top = groups.slice(0, 3);
+  const top = groups.slice(0, 1);
   const leaders = Array.isArray(S.leaders) ? S.leaders.filter(Boolean) : [];
   const steps = ['intro', 'team', ...(leaders.length ? ['lead'] : []), ...top.map((_, i) => i).reverse(), 'end'];
   let k = 0, timers = [];
@@ -3249,7 +3247,7 @@ screens.awards = () => {
   function show(drum) {
     const s = steps[k];
     let body = '';
-    if (s === 'intro') body = `<div class="medal">🏆</div><div class="names-big">시상식</div><p class="notice" style="margin:0">팀 우승 → ${leaders.length ? '팀 리더 상 → ' : ''}개인 3위 → 2위 → 1위(MVP) 순서로 공개합니다</p>`;
+    if (s === 'intro') body = `<div class="medal">🏆</div><div class="names-big">시상식</div><p class="notice" style="margin:0">팀 우승 → ${leaders.length ? '팀 리더 상 → ' : ''}MVP 순서로 공개합니다</p>`;
     else if (s === 'lead') body = `<div class="medal pop">👑</div><p class="notice" style="margin:0">팀을 이끈 리더들에게</p>
          <div class="names-big pop">${leaders.map((n) => { const x = allPlayers().find((p) => p.n === n); return x ? tag(x) : esc(n); }).join('<br>')}</div>
          <p class="notice pop" style="margin:0">🎁 ${esc(PRIZE_INFO.leader)}</p>`;
